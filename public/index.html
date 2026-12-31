@@ -11,7 +11,7 @@ button,input{box-sizing:border-box;font:inherit;border:0;border-radius:18px;padd
 button{box-shadow:0 5px 0 #0006,inset 0 1px 0 #fff5;transition:transform .08s}button:active{transform:translateY(4px);box-shadow:none}button:disabled{opacity:.35}
 input{background:var(--card);border:2px solid var(--ac)}
 .card{background:var(--card);border:1px solid #fff2;border-radius:22px;padding:18px;margin:12px 0;white-space:pre-line;box-shadow:0 10px 30px #0004}
-.big{font-size:23px}.mine{border:2px solid #ffd54a}.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.row>button{flex:1}
+.big{font-size:23px}.label{white-space:pre-line}.mine{border:2px solid #ffd54a}.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.row>button{flex:1}
 .chip{width:auto;flex:0 0 auto!important;padding:10px 14px}
 .node{width:86px;height:86px;border-radius:50%;margin:14px auto;display:block;font-size:30px;padding:0}
 .bar{height:12px;background:#0005;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#34d399,#a7f36b);transition:width .4s}
@@ -46,7 +46,7 @@ async function run(fn) {
   try { await fn(); } catch (e) { $("main").prepend(el("div", e.message, "card")); }
   busy = false;
 }
-const D = {"🎯 Mashqlar": ["🎯 Упражнения", "🎯 Practice"], "🧩 Gap tuzish": ["🧩 Собери предложение", "🧩 Build a sentence"], "📘 Grammatika": ["📘 Грамматика", "📘 Grammar"], "🔗 Juftini top": ["🔗 Найди пару", "🔗 Match pairs"], "Davom etish": ["Продолжить", "Continue"], "Tekshirish": ["Проверить", "Check"], "Mashqni boshlash": ["Начать", "Start"], "📘 Mavzuni tanlang": ["📘 Выбери тему", "📘 Choose a topic"], "🏅 Yutuqlar": ["🏅 Достижения", "🏅 Awards"], "🏆 Reyting": ["🏆 Рейтинг", "🏆 Leaderboard"], "Hafta": ["Неделя", "Week"], "Umumiy": ["За всё время", "All time"], "✅ To‘g‘ri!": ["✅ Верно!", "✅ Correct!"], "❌ To‘g‘ri javob: ": ["❌ Правильный ответ: ", "❌ Correct answer: "], "daraja": ["уровень", "level"], "🎉 Barakalla! +15 XP, +3 🪙": ["🎉 Молодец! +15 XP, +3 🪙", "🎉 Well done! +15 XP, +3 🪙"], "🎉 Barakalla! Bugungi mukofot limiti tugadi.": ["🎉 Молодец! Лимит наград на сегодня исчерпан.", "🎉 Well done! Today’s reward limit is reached."], "o‘zbekcha qanday?": ["как по-узбекски?", "what is it in Uzbek?"], "so‘zni yozing ✍️": ["напиши слово ✍️", "type the word ✍️"], "qaysi biri?": ["какое слово?", "which one?"], "🌙 Tun": ["🌙 Ночь", "🌙 Night"], "🌊 Okean": ["🌊 Океан", "🌊 Ocean"], "🍬 Shirinlik": ["🍬 Сладость", "🍬 Candy"], "👑 Oltin": ["👑 Золото", "👑 Gold"], "⚡ 2x XP va tanga (15 daq)": ["⚡ 2x XP и монеты (15 мин)", "⚡ 2x XP and coins (15 min)"], "🧊 Seriyani saqlash": ["🧊 Заморозка серии", "🧊 Streak freeze"], "🌱 10 ta so‘z": ["🌱 10 слов", "🌱 10 words"], "📚 50 ta so‘z": ["📚 50 слов", "📚 50 words"], "🧠 150 ta so‘z": ["🧠 150 слов", "🧠 150 words"], "⭐ 100 XP": ["⭐ 100 XP", "⭐ 100 XP"], "🌟 1000 XP": ["🌟 1000 XP", "🌟 1000 XP"], "🔥 3 kun ketma-ket": ["🔥 3 дня подряд", "🔥 3-day streak"], "🚒 7 kun ketma-ket": ["🚒 7 дней подряд", "🚒 7-day streak"], "🎯 10 ta mashq": ["🎯 10 упражнений", "🎯 10 exercises"], "🎨 Yangi mavzu": ["🎨 Новая тема", "🎨 New theme"], "🗺 Daraja": ["🗺 Уровни", "🗺 Levels"], "🎯 Mashq": ["🎯 Практика", "🎯 Train"], "🏅 Yutuq": ["🏅 Награды", "🏅 Awards"], "🏆 Top": ["🏆 Топ", "🏆 Top"], "🛍 Do‘kon": ["🛍 Магазин", "🛍 Shop"], "🏁 Blok tugadi": ["🏁 Блок пройден", "🏁 Block finished"], "5 daqiqa dam oling.": ["Отдохни 5 минут.", "Rest for 5 minutes."], "Bugun yetarlicha shug‘ullandingiz 👏": ["Сегодня ты хорошо позанимался 👏", "Great work for today 👏"], "Hozircha takrorlanadigan so‘z yo‘q. Keyinroq keling!": ["Пока нечего повторять. Зайди позже!", "Nothing to review yet. Come back later!"], "Hali hech kim yo‘q": ["Пока никого нет", "Nobody yet"]};
+const D = {"Yakuniy imtihon":["Итоговый экзамен","Final exam"],"📜 Sertifikat":["📜 Сертификат","📜 Certificate"],"Ilova sertifikati, rasmiy CEFR hujjati emas.":["Сертификат приложения, не официальный документ CEFR.","App certificate, not an official CEFR document."],"Sayohatda": ["Путешествие", "Travel"], "Shaharda": ["В городе", "In town"], "Tabiat hodisalari": ["Природа и погода", "Nature"], "Kasb egalari": ["Профессии", "Jobs"], "Uy-ro‘zg‘or": ["Дом и хозяйство", "Household"], "Salomatlik": ["Здоровье", "Health"], "Xarid": ["Покупки", "Shopping"], "Ravishlar": ["Наречия", "Adverbs"], "Muhim fe’llar": ["Важные глаголы", "Key verbs"], "Xarakter": ["Характер и чувства", "Character"], "Salomlashish": ["Приветствия", "Greetings"], "Olmoshlar": ["Местоимения", "Pronouns"], "Savol so‘zlari": ["Вопросительные слова", "Question words"], "Joylashuv": ["Предлоги места", "Prepositions"], "Kiyimlar": ["Одежда", "Clothes"], "Shirinlik va mevalar": ["Еда и фрукты", "Food"], "Hayvonlar": ["Животные", "Animals"], "Sinfxonada": ["В классе", "Classroom"], "Harakatlar": ["Действия", "Actions"], "Sifatlar": ["Признаки", "Describing"], "📖 O‘qish":["📖 Чтение","📖 Reading"],"✍️ Yozish":["✍️ Письмо","✍️ Writing"],"🩹 Xatolarim":["🩹 Мои ошибки","🩹 My mistakes"],"📝 Test":["📝 Тест","📝 Test"],"Xatolar yo‘q 👍":["Ошибок нет 👍","No mistakes 👍"],"O‘tish balli: 80%":["Проходной балл: 80%","Pass mark: 80%"],"Yana bir marta urinib ko‘ring 💪":["Попробуй ещё раз 💪","Try again 💪"], "🎯 Mashqlar": ["🎯 Упражнения", "🎯 Practice"], "🧩 Gap tuzish": ["🧩 Собери предложение", "🧩 Build a sentence"], "📘 Grammatika": ["📘 Грамматика", "📘 Grammar"], "🔗 Juftini top": ["🔗 Найди пару", "🔗 Match pairs"], "Davom etish": ["Продолжить", "Continue"], "Tekshirish": ["Проверить", "Check"], "Mashqni boshlash": ["Начать", "Start"], "📘 Mavzuni tanlang": ["📘 Выбери тему", "📘 Choose a topic"], "🏅 Yutuqlar": ["🏅 Достижения", "🏅 Awards"], "🏆 Reyting": ["🏆 Рейтинг", "🏆 Leaderboard"], "Hafta": ["Неделя", "Week"], "Umumiy": ["За всё время", "All time"], "✅ To‘g‘ri!": ["✅ Верно!", "✅ Correct!"], "❌ To‘g‘ri javob: ": ["❌ Правильный ответ: ", "❌ Correct answer: "], "daraja": ["уровень", "level"], "🎉 Barakalla! +15 XP, +3 🪙": ["🎉 Молодец! +15 XP, +3 🪙", "🎉 Well done! +15 XP, +3 🪙"], "🎉 Barakalla! Bugungi mukofot limiti tugadi.": ["🎉 Молодец! Лимит наград на сегодня исчерпан.", "🎉 Well done! Today’s reward limit is reached."], "o‘zbekcha qanday?": ["как по-узбекски?", "what is it in Uzbek?"], "so‘zni yozing ✍️": ["напиши слово ✍️", "type the word ✍️"], "qaysi biri?": ["какое слово?", "which one?"], "🌙 Tun": ["🌙 Ночь", "🌙 Night"], "🌊 Okean": ["🌊 Океан", "🌊 Ocean"], "🍬 Shirinlik": ["🍬 Сладость", "🍬 Candy"], "👑 Oltin": ["👑 Золото", "👑 Gold"], "⚡ 2x XP va tanga (15 daq)": ["⚡ 2x XP и монеты (15 мин)", "⚡ 2x XP and coins (15 min)"], "🧊 Seriyani saqlash": ["🧊 Заморозка серии", "🧊 Streak freeze"], "🌱 10 ta so‘z": ["🌱 10 слов", "🌱 10 words"], "📚 50 ta so‘z": ["📚 50 слов", "📚 50 words"], "🧠 150 ta so‘z": ["🧠 150 слов", "🧠 150 words"], "⭐ 100 XP": ["⭐ 100 XP", "⭐ 100 XP"], "🌟 1000 XP": ["🌟 1000 XP", "🌟 1000 XP"], "🔥 3 kun ketma-ket": ["🔥 3 дня подряд", "🔥 3-day streak"], "🚒 7 kun ketma-ket": ["🚒 7 дней подряд", "🚒 7-day streak"], "🎯 10 ta mashq": ["🎯 10 упражнений", "🎯 10 exercises"], "🎨 Yangi mavzu": ["🎨 Новая тема", "🎨 New theme"], "🗺 Daraja": ["🗺 Уровни", "🗺 Levels"], "🎯 Mashq": ["🎯 Практика", "🎯 Train"], "🏅 Yutuq": ["🏅 Награды", "🏅 Awards"], "🏆 Top": ["🏆 Топ", "🏆 Top"], "🛍 Do‘kon": ["🛍 Магазин", "🛍 Shop"], "🏁 Blok tugadi": ["🏁 Блок пройден", "🏁 Block finished"], "5 daqiqa dam oling.": ["Отдохни 5 минут.", "Rest for 5 minutes."], "Bugun yetarlicha shug‘ullandingiz 👏": ["Сегодня ты хорошо позанимался 👏", "Great work for today 👏"], "Hozircha takrorlanadigan so‘z yo‘q. Keyinroq keling!": ["Пока нечего повторять. Зайди позже!", "Nothing to review yet. Come back later!"], "Hali hech kim yo‘q": ["Пока никого нет", "Nobody yet"]};
 const LANGS = ["uz", "ru", "en"];
 let L = Math.max(0, LANGS.indexOf(localStorage.getItem("lang") || app.initDataUnsafe?.user?.language_code));
 const tr = s => (L && D[s]?.[L - 1]) || s;
@@ -84,7 +84,7 @@ function home() {
     const full = l.done === l.total;
     const n = add(full ? "🏆" : open ? "🚀" : "🔒", () => run(async () => show(await api("next"))));
     n.className = "node"; n.disabled = !open; n.style.transform = `translateX(${[0, 60, 0, -60][i % 4]}px)`;
-    m.append(el("div", `${l.level} · ${i + 1}-${tr("daraja")} · ${l.done}/${l.total}`));
+    m.append(el("div", `${l.level} · ${i + 1}-${tr("daraja")} · ${l.done}/${l.total}${l.theme ? "\n" + tr(l.theme) : ""}`, "label"));
     open = open && full;
   });
 }
@@ -95,6 +95,13 @@ function train() {
   add("🧩 Gap tuzish", () => run(async () => build(mix((await api("practice")).sentences).slice(0, 5), 0)));
   add("📘 Grammatika", () => run(async () => rules((await api("practice")).grammar)));
   add("🔗 Juftini top", () => run(async () => match((await api("practice")).pairs)));
+  add("📖 O‘qish", () => run(async () => texts((await api("practice")).reading)));
+  add("✍️ Yozish", () => run(async () => writing(mix((await api("practice")).sentences).slice(0, 5).map(([a, b]) => [b, a]), 0)));
+  add("🩹 Xatolarim", () => run(async () => {
+    const list = (await api("practice")).mistakes;
+    list.length ? writing(list.map(([w, uz]) => [uz, w]), 0) : screen(tr("Xatolar yo‘q 👍"));
+  }));
+  add("📝 Test", () => run(async () => tests(await api("practice"))));
 }
 async function win() {
   const { paid } = await api("reward");
@@ -153,6 +160,76 @@ function match(pairs) {
       first = null;
     }, c);
   });
+}
+const clean = s => s.toLowerCase().replace(/ё/g, "е").replace(/[.,!?‘’ʻʼ'`]/g, "").replace(/\s+/g, " ").trim();
+function series(list, n, right, done) {
+  if (n === list.length) return done(Math.round(100 * right / list.length));
+  const [text, options, context] = list[n], m = screen(`${n + 1}/${list.length}\n${text}`);
+  if (context) m.prepend(el("div", context, "card"));
+  let answered = false;
+  mix([...options]).forEach(o => add(o, () => {
+    if (answered) return; answered = true;
+    const ok = o === options[0]; feedback(ok, m);
+    if (!ok) m.append(el("div", tr("❌ To‘g‘ri javob: ") + options[0], "card"));
+    setTimeout(() => series(list, n + 1, right + (ok ? 1 : 0), done), ok ? 700 : 1800);
+  }));
+}
+function finish(score, pass) {
+  if (pass) return run(win);
+  screen(`${score}%\n` + tr("Yana bir marta urinib ko‘ring 💪"));
+  add("Davom etish", () => run(() => load()));
+}
+function texts(list) {
+  screen(tr("📖 O‘qish"));
+  list.forEach(t => add(`${t.level} · ${t.title}`, () => series(t.q.map(([q, o]) => [q, o, t.text]), 0, 0, s => finish(s, s >= 66))));
+}
+function writing(list, n) {
+  if (n === list.length) return run(win);
+  const [prompt, answer] = list[n], m = screen(`${n + 1}/${list.length}\n${prompt}`), input = el("input"), note = el("div", "", "card");
+  input.autocapitalize = "off"; input.autocomplete = "off"; m.append(input);
+  note.hidden = true;
+  add("Tekshirish", () => {
+    if (!input.value.trim()) return;
+    const ok = clean(input.value) === clean(answer); feedback(ok, input);
+    if (ok) return setTimeout(() => writing(list, n + 1), 800);
+    // ученик видит образец и переписывает его сам
+    note.hidden = false; note.textContent = tr("❌ To‘g‘ri javob: ") + answer;
+  });
+  m.append(note);
+}
+function tests(data) {
+  screen(tr("📝 Test") + "\n" + tr("O‘tish balli: 80%"));
+  add(`🎓 ${tr("Yakuniy imtihon")}${data.best.F != null ? ` · ${data.best.F}%` : ""}`, () => exam(data));
+  if (data.best.F >= 80) add("📜 Sertifikat", () => { screen(""); certificate(data.best.F); add("Davom etish", () => run(() => load())); });
+  ["A1", "A2"].forEach(level => add(`${level}${data.best[level] != null ? ` · ${data.best[level]}%` : ""}${data.best[level] >= 80 ? " 🎓" : ""}`, () => {
+    const all = data.test[level];
+    const words = all.map(([w, uz], i) => {
+      const [q, a] = i % 2 ? [uz, w] : [w, uz];
+      return [q, [a, ...mix(all.filter(p => p[0] !== w)).slice(0, 3).map(p => p[i % 2 ? 0 : 1])]];
+    });
+    const grammar = mix(data.grammar.filter(g => g.title.startsWith("A2") === (level === "A2")).flatMap(g => g.q)).slice(0, 6);
+    series(mix([...words, ...grammar.map(([q, o]) => [q, o])]), 0, 0, score => run(async () => {
+      await api("result", { level, score }); finish(score, score >= 80);
+    }));
+  }));
+}
+function exam(data) {
+  const pool = [...data.test.A1, ...data.test.A2];
+  const words = pool.map(([w, uz], i) => {
+    const k = i % 2, others = mix(pool.filter(p => p[0] !== w)).slice(0, 3);
+    return [k ? uz : w, [k ? w : uz, ...others.map(p => p[k ? 0 : 1])]];
+  });
+  const grammar = mix(data.grammar.flatMap(g => g.q)).slice(0, 12);
+  const read = mix([...data.reading]).slice(0, 2).flatMap(t => t.q.map(([q, o]) => [q, o, t.text]));
+  series([...mix([...words, ...grammar]), ...read], 0, 0, score => run(async () => {
+    await api("result", { level: "F", score });
+    if (score < 80) return finish(score, false);
+    await win(); certificate(score);
+  }));
+}
+function certificate(score) {
+  const name = app.initDataUnsafe?.user?.first_name || "";
+  $("main").prepend(el("div", `🎓 Langland\n${name}\nA1–A2 · ${score}%\n` + tr("Ilova sertifikati, rasmiy CEFR hujjati emas."), "card big mine"));
 }
 function awards() {
   screen("🏅 Yutuqlar");

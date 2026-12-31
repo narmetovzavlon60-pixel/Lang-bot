@@ -2,16 +2,22 @@ import en from "../content/en_a1_01.json";
 import ru from "../content/ru_a1_01.json";
 import core from "../content/a1_core.json";
 import more from "../content/a1_more.json";
+import themes from "../content/a1_themes.json";
+import themes2 from "../content/a2_themes.json";
 import a2 from "../content/a2_core.json";
 const extra = (course, col) => ({ course, items: core.map((w, i) => ({ id: `${course}-a1-c${i}`, word: w[col], uz: w[1], status: "draft" })) });
 const pack = (course, col, rows, id, level) => ({ course, items: rows.map((w, i) => ({ id: `${course}-${id}${i}`, word: w[col], uz: w[2], level, status: "draft" })) });
-const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), pack("en", 0, a2, "b", "A2"),
-  ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), pack("ru", 1, a2, "b", "A2")];
+const topic = (course, col) => ({ course, items: themes.map((w, i) => ({ id: `${course}-t${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "A1", status: "draft" })) });
+const topic2 = (course, col) => ({ course, items: themes2.map((w, i) => ({ id: `${course}-u${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "A2", status: "draft" })) });
+const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), topic("en", 1), pack("en", 0, a2, "b", "A2"), topic2("en", 1),
+  ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), topic("ru", 2), pack("ru", 1, a2, "b", "A2"), topic2("ru", 2)];
+import reading from "../content/reading.json";
 import practice from "../content/practice.json";
 const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
 
 const DAYS = [0, 1, 3, 7, 14, 30, 60, 120], BLOCK = 25, NEW = 5, BACKLOG = 40, MAX = 6;
 const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS results(user_id INTEGER, course TEXT, level TEXT, best INTEGER, PRIMARY KEY(user_id,course,level))`,
   `CREATE TABLE IF NOT EXISTS players(user_id INTEGER PRIMARY KEY, name TEXT)`,
   `CREATE TABLE IF NOT EXISTS practice(user_id INTEGER, day TEXT, n INTEGER, PRIMARY KEY(user_id,day))`,
   `CREATE TABLE IF NOT EXISTS wallet(user_id INTEGER PRIMARY KEY, coins INTEGER DEFAULT 0, theme TEXT DEFAULT 'night',
@@ -122,9 +128,15 @@ async function profile(env, id, buy) {
   const all = items(env), keys = Object.keys(all).filter(k => all[k].course === u.course);
   const { results } = await sql(env, "SELECT item_id FROM cards WHERE user_id=? AND box>0", id).all();
   const done = new Set(results.map(c => c.item_id)), levels = [];
-  for (let i = 0; i < keys.length; i += 10) {
-    const part = keys.slice(i, i + 10);
-    levels.push({ done: part.filter(k => done.has(k)).length, total: part.length, level: all[part[0]].level || "A1" });
+  // уровень = до 10 слов одной темы и одной ступени
+  const group = k => (all[k].level || "A1") + (all[k].theme || "");
+  const parts = [];
+  for (const k of keys) {
+    const last = parts.at(-1);
+    if (last && last.length < 10 && group(last[0]) === group(k)) last.push(k); else parts.push([k]);
+  }
+  for (const part of parts) {
+    levels.push({ done: part.filter(k => done.has(k)).length, total: part.length, level: all[part[0]].level || "A1", theme: all[part[0]].theme || "" });
   }
   const pr = await sql(env, "SELECT COALESCE(SUM(n),0) n FROM practice WHERE user_id=?", id).first();
   return { ...w, learned: done.size, practice: pr.n, xp: u.xp, streak: u.streak, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
@@ -224,7 +236,19 @@ export default {
     if (url.pathname === "/api/practice") {
       const u = await user(env, who.id);
       const pairs = shuffle(Object.values(items(env)).filter(i => i.course === u.course)).slice(0, 5).map(i => [i.word, i.uz]);
-      return Response.json({ ...practice[u.course], pairs });
+      const list = Object.values(items(env)).filter(i => i.course === u.course);
+      const test = lv => shuffle(list.filter(i => (i.level || "A1") === lv)).slice(0, 12).map(i => [i.word, i.uz]);
+      const { results: bad } = await sql(env, "SELECT item_id FROM answers WHERE user_id=? AND ok=0 GROUP BY item_id ORDER BY COUNT(*) DESC LIMIT 40", who.id).all();
+      const all = items(env), mistakes = bad.map(b => all[b.item_id]).filter(i => i?.course === u.course).slice(0, 8).map(i => [i.word, i.uz]);
+      const { results } = await sql(env, "SELECT level, best FROM results WHERE user_id=? AND course=?", who.id, u.course).all();
+      return Response.json({ ...practice[u.course], pairs, mistakes, reading: reading[u.course],
+        test: { A1: test("A1"), A2: test("A2") }, best: Object.fromEntries(results.map(r => [r.level, r.best])) });
+    }
+    if (url.pathname === "/api/result") {
+      const u = await user(env, who.id), score = Math.min(100, Math.max(0, Number(body.score) || 0));
+      await sql(env, "INSERT INTO results VALUES(?,?,?,?) ON CONFLICT(user_id,course,level) DO UPDATE SET best=MAX(best,excluded.best)",
+        who.id, u.course, ["A2", "F"].includes(body.level) ? body.level : "A1", Math.round(score)).run();
+      return Response.json({ ok: true });
     }
     if (url.pathname === "/api/reward") {
       await wallet(env, who.id);
