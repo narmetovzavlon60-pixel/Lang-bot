@@ -56,10 +56,10 @@ function chrome() {
 }
 function ask(text) { const i = text.lastIndexOf(" — "); return text.slice(0, i + 3) + tr(text.slice(i + 3)); }
 function ending(text) { const n = text.match(/\d+\/\d+/); return n ? `${tr("🏁 Blok tugadi")}: ${n[0]}. ${tr("5 daqiqa dam oling.")}` : tr(text); }
-async function top(all) {
+async function rating(all) {
   const rows = await api("top", { all }), m = screen(tr("🏆 Reyting")), row = el("div", "", "row");
   m.append(row);
-  [["Hafta", false], ["Umumiy", true]].forEach(([t, v]) => add((!!all === v ? "✓ " : "") + tr(t), () => run(() => top(v)), row));
+  [["Hafta", false], ["Umumiy", true]].forEach(([t, v]) => add((!!all === v ? "✓ " : "") + tr(t), () => run(() => rating(v)), row));
   if (!rows.length) m.append(el("div", "Hali hech kim yo‘q", "card"));
   rows.forEach(r => m.append(el("div", `${["🥇", "🥈", "🥉"][r.rank - 1] || r.rank + "."} ${r.name} · ⭐ ${r.xp}`, "card" + (r.me ? " mine" : ""))));
 }
@@ -72,7 +72,7 @@ async function load(data) {
   $("top").textContent = `⭐ ${me.xp}   🔥 ${me.streak}   🪙 ${me.coins}   🧊 ${me.freeze}` + (me.boost ? `   ⚡x2 ${Math.ceil(me.boost / 60)} daq` : "");
   $("snd").textContent = sound ? "🔊" : "🔇";
   chrome();
-  await ({ home, shop, train, awards, top })[tab]();
+  await ({ home, shop, train, awards, top: rating })[tab]();
 }
 function home() {
   const m = $("main"); m.replaceChildren();
