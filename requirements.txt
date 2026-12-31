@@ -1,0 +1,4 @@
+--extra-index-url https://termux-user-repository.github.io/pypi/
+aiogram==3.31.0
+pydantic==2.12.4
+pydantic-core==2.41.5

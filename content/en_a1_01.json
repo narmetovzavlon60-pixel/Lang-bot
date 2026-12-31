@@ -1,0 +1,115 @@
+{
+ "course": "en",
+ "level": "A1",
+ "title": "Kundalik so‘zlar",
+ "items": [
+  {
+   "id": "en-a1-001",
+   "word": "apple",
+   "uz": "olma",
+   "example": "I eat an apple.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-002",
+   "word": "book",
+   "uz": "kitob",
+   "example": "This is my book.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-003",
+   "word": "water",
+   "uz": "suv",
+   "example": "I drink water.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-004",
+   "word": "house",
+   "uz": "uy",
+   "example": "The house is big.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-005",
+   "word": "school",
+   "uz": "maktab",
+   "example": "I go to school.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-006",
+   "word": "mother",
+   "uz": "ona",
+   "example": "My mother is kind.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-007",
+   "word": "father",
+   "uz": "ota",
+   "example": "My father is at home.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-008",
+   "word": "friend",
+   "uz": "do‘st",
+   "example": "He is my friend.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-009",
+   "word": "bread",
+   "uz": "non",
+   "example": "I like bread.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-010",
+   "word": "cat",
+   "uz": "mushuk",
+   "example": "The cat is small.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-011",
+   "word": "dog",
+   "uz": "it",
+   "example": "The dog can run.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "en-a1-012",
+   "word": "teacher",
+   "uz": "o‘qituvchi",
+   "example": "She is a teacher.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  }
+ ]
+}

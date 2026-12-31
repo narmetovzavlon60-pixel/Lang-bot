@@ -1,0 +1,115 @@
+{
+ "course": "ru",
+ "level": "A1",
+ "title": "Kundalik so‘zlar",
+ "items": [
+  {
+   "id": "ru-a1-001",
+   "word": "яблоко",
+   "uz": "olma",
+   "example": "Я ем яблоко.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-002",
+   "word": "книга",
+   "uz": "kitob",
+   "example": "Это моя книга.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-003",
+   "word": "вода",
+   "uz": "suv",
+   "example": "Я пью воду.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-004",
+   "word": "дом",
+   "uz": "uy",
+   "example": "Дом большой.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-005",
+   "word": "школа",
+   "uz": "maktab",
+   "example": "Я иду в школу.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-006",
+   "word": "мама",
+   "uz": "ona",
+   "example": "Моя мама добрая.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-007",
+   "word": "папа",
+   "uz": "ota",
+   "example": "Мой папа дома.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-008",
+   "word": "друг",
+   "uz": "do‘st",
+   "example": "Он мой друг.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-009",
+   "word": "хлеб",
+   "uz": "non",
+   "example": "Я люблю хлеб.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-010",
+   "word": "кошка",
+   "uz": "mushuk",
+   "example": "Кошка маленькая.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-011",
+   "word": "собака",
+   "uz": "it",
+   "example": "Собака бежит.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  },
+  {
+   "id": "ru-a1-012",
+   "word": "учитель",
+   "uz": "o‘qituvchi",
+   "example": "Он учитель.",
+   "accept": [],
+   "status": "draft",
+   "source": "starter"
+  }
+ ]
+}
