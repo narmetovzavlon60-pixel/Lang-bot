@@ -1,9 +1,14 @@
 import en from "../content/en_a1_01.json";
 import ru from "../content/ru_a1_01.json";
-const LESSONS = [en, ru]; // новый урок: добавить import и сюда
+import core from "../content/a1_core.json";
+const extra = (course, col) => ({ course, items: core.map((w, i) => ({ id: `${course}-a1-c${i}`, word: w[col], uz: w[1], status: "draft" })) });
+const LESSONS = [en, extra("en", 0), ru, extra("ru", 2)];
+const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
 
 const DAYS = [0, 1, 3, 7, 14, 30, 60, 120], BLOCK = 25, NEW = 5, BACKLOG = 40, MAX = 6;
 const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS wallet(user_id INTEGER PRIMARY KEY, coins INTEGER DEFAULT 0, theme TEXT DEFAULT 'night',
+   owned TEXT DEFAULT 'night', boost_until INTEGER DEFAULT 0, freeze INTEGER DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, course TEXT DEFAULT 'en', xp INTEGER DEFAULT 0,
    streak INTEGER DEFAULT 0, streak_day TEXT, day TEXT, blocks INTEGER DEFAULT 0, state TEXT)`,
   `CREATE TABLE IF NOT EXISTS cards(user_id INTEGER, item_id TEXT, box INTEGER, due INTEGER, lapses INTEGER,
@@ -35,7 +40,7 @@ async function next(env, id, block) {
   const seen = new Set(results.map(c => c.item_id));
   const due = results.filter(c => c.due <= now && pool.includes(c.item_id) && c.item_id !== block.last)
     .sort((a, b) => a.due - b.due);
-  const unseen = pool.filter(k => !seen.has(k)).sort();
+  const unseen = pool.filter(k => !seen.has(k));
   const isNew = unseen.length > 0 && block.fresh < NEW && due.length <= BACKLOG;
   const key = isNew ? unseen[0] : due[0]?.item_id;
   if (block.n >= BLOCK || !key) {
@@ -66,21 +71,55 @@ async function answer(env, id, given, qid) {
   const target = q.kind === "choice" ? it.uz : it.word;
   const ok = [target, ...(q.kind === "type" ? it.accept || [] : [])].map(norm).includes(norm(given));
   const now = Math.floor(Date.now() / 1000);
+  const w = await wallet(env, id), mult = w.boost_until > now ? 2 : 1;
   const card = await sql(env, "SELECT * FROM cards WHERE user_id=? AND item_id=?", id, q.item).first();
   const box = ok ? Math.min((card?.box || 0) + 1, 7) : Math.max((card?.box || 0) - 2, 0);
   await env.DB.batch([
     sql(env, "INSERT OR REPLACE INTO cards VALUES(?,?,?,?,?)", id, q.item, box,
       now + (ok ? DAYS[box] * 86400 : 600), (card?.lapses || 0) + (ok ? 0 : 1)),
     sql(env, "INSERT INTO answers(user_id,item_id,ok,ts) VALUES(?,?,?,?)", id, q.item, ok ? 1 : 0, now),
-    sql(env, "UPDATE users SET xp=xp+? WHERE id=?", ok ? 10 : 2, id),
+    sql(env, "UPDATE users SET xp=xp+? WHERE id=?", (ok ? 10 : 2) * mult, id),
+    sql(env, "UPDATE wallet SET coins=coins+? WHERE user_id=?", ok ? mult : 0, id),
   ]);
   const midnight = Date.parse(day() + "T00:00:00+05:00") / 1000;
   const { n } = await sql(env, "SELECT COUNT(*) n FROM answers WHERE user_id=? AND ts>=?", id, midnight).first();
-  if (n >= 10 && u.streak_day !== day())
+  if (n >= 10 && u.streak_day !== day()) {
+    const saved = u.streak_day === day(-2) && w.freeze > 0;
+    if (saved) await sql(env, "UPDATE wallet SET freeze=freeze-1 WHERE user_id=?", id).run();
     await sql(env, "UPDATE users SET streak=?, streak_day=? WHERE id=?",
-      u.streak_day === day(-1) ? u.streak + 1 : 1, day(), id).run();
+      saved || u.streak_day === day(-1) ? u.streak + 1 : 1, day(), id).run();
+  }
   const b = q.block;
   return { ok, target, block: { n: b.n + 1, ok: b.ok + (ok ? 1 : 0), fresh: b.fresh + (q.isNew ? 1 : 0), last: q.item } };
+}
+
+async function wallet(env, id) {
+  await sql(env, "INSERT OR IGNORE INTO wallet(user_id) VALUES(?)", id).run();
+  return sql(env, "SELECT * FROM wallet WHERE user_id=?", id).first();
+}
+
+async function profile(env, id, buy) {
+  const u = await user(env, id), now = Math.floor(Date.now() / 1000);
+  let w = await wallet(env, id);
+  if (Object.hasOwn(PRICES, buy || "")) {
+    const owned = w.owned.split(","), isTheme = !["boost", "freeze"].includes(buy), price = PRICES[buy];
+    if (isTheme && owned.includes(buy)) await sql(env, "UPDATE wallet SET theme=? WHERE user_id=?", buy, id).run();
+    else {
+      const set = isTheme ? "theme=?1, owned=owned||','||?1" : buy === "boost" ? "boost_until=MAX(boost_until,?1)+900" : "freeze=freeze+1";
+      const args = isTheme ? [buy] : buy === "boost" ? [now] : [];
+      // списание и выдача одним запросом: двойное нажатие не уведёт баланс в минус
+      await sql(env, `UPDATE wallet SET coins=coins-${price}, ${set} WHERE user_id=${Number(id)} AND coins>=${price}`, ...args).run();
+    }
+    w = await wallet(env, id);
+  }
+  const all = items(env), keys = Object.keys(all).filter(k => all[k].course === u.course);
+  const { results } = await sql(env, "SELECT item_id FROM cards WHERE user_id=? AND box>0", id).all();
+  const done = new Set(results.map(c => c.item_id)), levels = [];
+  for (let i = 0; i < keys.length; i += 10) {
+    const part = keys.slice(i, i + 10);
+    levels.push({ done: part.filter(k => done.has(k)).length, total: part.length });
+  }
+  return { ...w, xp: u.xp, streak: u.streak, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
 }
 
 const setCourse = async (env, id, c) => {
@@ -160,6 +199,10 @@ export default {
     await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
     const body = await req.json(), who = await verify(body.initData || "", env.BOT_TOKEN);
     if (!who) return new Response("auth", { status: 401 });
+    if (url.pathname === "/api/state") {
+      if (body.course) await setCourse(env, who.id, body.course);
+      return Response.json(await profile(env, who.id, body.buy));
+    }
     if (url.pathname === "/api/next") {
       if (body.course) await setCourse(env, who.id, body.course);
       return Response.json({ q: await next(env, who.id), stats: await stats(env, who.id) });

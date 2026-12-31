@@ -1,42 +1,104 @@
 <!doctype html><html lang="uz"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Lang Bot</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Langland</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-body{margin:0;padding:16px;font:18px system-ui,sans-serif;background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#111);text-align:center}
-button,input{box-sizing:border-box;width:100%;margin:6px 0;padding:16px;border:0;border-radius:14px;font:inherit}
-button{background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
-input{border:2px solid var(--tg-theme-button-color,#2481cc)}
-#q{font-size:26px;margin:24px 0;white-space:pre-line}.row{display:flex;gap:8px}
+:root{--bg:#1b2233;--card:#27314a;--ac:#5b7cfa;--fg:#fff}
+[data-t=ocean]{--bg:#06323d;--card:#0b4a59;--ac:#12a5a0}
+[data-t=candy]{--bg:#3d1638;--card:#5a2352;--ac:#e8528e}
+[data-t=gold]{--bg:#201a0b;--card:#3a2f12;--ac:#b8860b}
+body{margin:0;padding:14px 14px 90px;font:18px system-ui,sans-serif;background:var(--bg);color:var(--fg);text-align:center}
+button,input{box-sizing:border-box;font:inherit;border:0;border-radius:16px;padding:15px;width:100%;margin:5px 0;color:var(--fg);background:var(--ac)}
+button{box-shadow:0 4px 0 #0005}button:active{transform:translateY(3px);box-shadow:none}button:disabled{opacity:.4}
+input{background:var(--card);border:2px solid var(--ac)}
+.card{background:var(--card);border-radius:20px;padding:18px;margin:10px 0;white-space:pre-line}
+.row{display:flex;gap:8px}.bar{height:10px;background:var(--card);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#4cd964;transition:width .3s}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px 14px;background:var(--card)}
+.ok{animation:pop .4s}.no{animation:shake .4s}
+@keyframes pop{50%{transform:scale(1.06);box-shadow:0 0 30px #4cd964}}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
 </style></head><body>
-<div id="stats"></div>
-<div class="row"><button data-c="en">🇬🇧 English</button><button data-c="ru">🇷🇺 Русский</button></div>
-<div id="fb"></div><div id="q">Tilni tanlang</div><div id="a"></div>
+<div id="top" class="card"></div><div id="main"></div>
+<nav><button data-tab="home">🗺 Daraja</button><button data-tab="shop">🛍 Do‘kon</button><button id="snd"></button></nav>
 <script>
 const app = window.Telegram.WebApp; app.ready(); app.expand();
 const $ = id => document.getElementById(id);
-let busy = false;
-async function api(path, data) {
+let me, busy, ctx, tab = "home", sound = localStorage.getItem("sound") !== "0";
+function beep(...notes) {
+  if (!sound) return;
+  ctx ||= new AudioContext(); ctx.resume();
+  notes.forEach((f, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * .09;
+    o.frequency.value = f; g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .15);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .16);
+  });
+}
+async function api(path, data = {}) {
+  const res = await fetch("/api/" + path, { method: "POST", body: JSON.stringify({ ...data, initData: app.initData }) });
+  if (!res.ok) throw new Error(res.status === 401 ? "Telegram ichidan qayta oching" : res.status + ": " + await res.text());
+  return res.json();
+}
+async function run(fn) {
   if (busy) return; busy = true;
-  try {
-    const res = await fetch(path, { method: "POST", body: JSON.stringify({ ...data, initData: app.initData }) });
-    if (!res.ok) throw new Error(res.status === 401 ? "Telegram ichidan qayta oching" : "Server xatosi " + res.status + ": " + await res.text());
-    render(await res.json());
-  } catch (e) { $("fb").textContent = e.message; }
+  try { await fn(); } catch (e) { $("main").prepend(el("div", e.message, "card")); }
   busy = false;
 }
-function button(text, fn) { const b = document.createElement("button"); b.textContent = text; b.onclick = fn; $("a").append(b); }
-function render({ r, q, stats }) {
-  $("stats").textContent = stats;
-  $("fb").textContent = r ? (r.ok ? "✅ To‘g‘ri!" : "❌ To‘g‘ri javob: " + r.target) : "";
-  $("a").replaceChildren();
-  if (q.end) { $("q").textContent = q.end; return button("▶️ Davom etish", () => api("/api/next", {})); }
-  $("q").textContent = (q.hint ? q.hint + "\n\n" : "") + q.text;
-  const send = given => api("/api/answer", { qid: q.qid, given });
-  q.options.forEach(o => button(o, () => send(o)));
-  if (q.kind === "type") {
-    const i = document.createElement("input"); i.autocapitalize = "off"; $("a").append(i);
-    button("Tekshirish", () => i.value.trim() && send(i.value));
+function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+function add(text, fn, box = $("main")) { const b = el("button", text); b.onclick = () => { beep(440); fn(); }; box.append(b); return b; }
+function bar(part) { const d = el("div", "", "bar"), i = el("i"); i.style.width = part * 100 + "%"; d.append(i); return d; }
+async function load(data) {
+  me = await api("state", data);
+  document.documentElement.dataset.t = me.theme;
+  $("top").textContent = `⭐ ${me.xp}   🔥 ${me.streak}   🪙 ${me.coins}   🧊 ${me.freeze}` + (me.boost ? `   ⚡x2 ${Math.ceil(me.boost / 60)} daq` : "");
+  $("snd").textContent = sound ? "🔊" : "🔇";
+  tab === "shop" ? shop() : home();
+}
+function home() {
+  const m = $("main"); m.replaceChildren();
+  const row = el("div", "", "row"); m.append(row);
+  for (const [c, t] of [["en", "🇬🇧 English"], ["ru", "🇷🇺 Русский"]])
+    add((me.course === c ? "✓ " : "") + t, () => run(() => load({ course: c })), row);
+  let open = true;
+  me.levels.forEach((l, i) => {
+    const full = l.done === l.total;
+    const card = el("div", `${full ? "🏆" : open ? "🚀" : "🔒"} ${i + 1}-daraja: ${l.done}/${l.total}`, "card");
+    card.append(bar(l.done / l.total)); m.append(card);
+    if (open && !full) add("▶️ O‘ynash", () => run(async () => show(await api("next"))), card);
+    open = open && full;
+  });
+  if (open) add("🔁 Takrorlash", () => run(async () => show(await api("next"))));
+}
+function shop() {
+  const m = $("main"); m.replaceChildren();
+  const names = { night: "🌙 Tun", ocean: "🌊 Okean", candy: "🍬 Shirinlik", gold: "👑 Oltin", boost: "⚡ 2x XP va tanga (15 daq)", freeze: "🧊 Seriyani saqlash" };
+  const owned = me.owned.split(",");
+  for (const [k, price] of Object.entries(me.prices)) {
+    const have = owned.includes(k);
+    const b = add(names[k] + (have ? me.theme === k ? " ✓" : "" : ` — 🪙 ${price}`), () => run(async () => { await load({ buy: k }); beep(523, 784); }));
+    b.disabled = !have && me.coins < price;
   }
 }
-document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => api("/api/next", { course: b.dataset.c }));
+function show({ q, r }) {
+  const m = $("main"); m.replaceChildren();
+  if (q.end) {
+    beep(523, 659, 784, 1047);
+    m.append(el("div", q.end, "card ok"));
+    return add("Davom etish", () => run(() => load()));
+  }
+  m.append(bar(q.block.n / 25));
+  if (r) m.append(el("div", r.ok ? "✅ To‘g‘ri!" : "❌ To‘g‘ri javob: " + r.target));
+  m.append(el("div", (q.hint ? q.hint + "\n\n" : "") + q.text, "card " + (r ? r.ok ? "ok" : "no" : "")));
+  const send = given => run(async () => {
+    const d = await api("answer", { qid: q.qid, given });
+    if (d.r) { d.r.ok ? beep(660, 990) : beep(220, 165); app.HapticFeedback?.notificationOccurred(d.r.ok ? "success" : "error"); }
+    show(d);
+  });
+  q.options.forEach(o => add(o, () => send(o)));
+  if (q.kind === "type") {
+    const i = el("input"); i.autocapitalize = "off"; m.append(i);
+    add("Tekshirish", () => i.value.trim() && send(i.value));
+  }
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { beep(440); tab = b.dataset.tab; run(() => load()); });
+$("snd").onclick = () => { sound = !sound; localStorage.setItem("sound", sound ? "1" : "0"); $("snd").textContent = sound ? "🔊" : "🔇"; beep(660); };
+run(() => load());
 </script></body></html>
