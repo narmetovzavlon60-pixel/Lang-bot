@@ -156,6 +156,8 @@ export default {
       try { await update(env, await req.json(), home); } catch (e) { console.error(e); }
       return new Response("ok");
     }
+    try {
+    await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
     const body = await req.json(), who = await verify(body.initData || "", env.BOT_TOKEN);
     if (!who) return new Response("auth", { status: 401 });
     if (url.pathname === "/api/next") {
@@ -168,5 +170,9 @@ export default {
       return Response.json({ r, q, stats: await stats(env, who.id) });
     }
     return new Response("Not found", { status: 404 });
+    } catch (e) {
+      console.error(e);
+      return new Response(String(e.message || e).slice(0, 200), { status: 500 });
+    }
   },
 };

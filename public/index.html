@@ -19,7 +19,7 @@ async function api(path, data) {
   if (busy) return; busy = true;
   try {
     const res = await fetch(path, { method: "POST", body: JSON.stringify({ ...data, initData: app.initData }) });
-    if (!res.ok) throw new Error(res.status === 401 ? "Telegram ichidan qayta oching" : "Server xatosi " + res.status);
+    if (!res.ok) throw new Error(res.status === 401 ? "Telegram ichidan qayta oching" : "Server xatosi " + res.status + ": " + await res.text());
     render(await res.json());
   } catch (e) { $("fb").textContent = e.message; }
   busy = false;
