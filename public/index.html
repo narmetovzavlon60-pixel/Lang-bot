@@ -2,23 +2,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Langland</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#1b2233;--card:#27314a;--ac:#5b7cfa;--fg:#fff}
-[data-t=ocean]{--bg:#06323d;--card:#0b4a59;--ac:#12a5a0}
-[data-t=candy]{--bg:#3d1638;--card:#5a2352;--ac:#e8528e}
-[data-t=gold]{--bg:#201a0b;--card:#3a2f12;--ac:#b8860b}
-body{margin:0;padding:14px 14px 90px;font:18px system-ui,sans-serif;background:var(--bg);color:var(--fg);text-align:center}
-button,input{box-sizing:border-box;font:inherit;border:0;border-radius:16px;padding:15px;width:100%;margin:5px 0;color:var(--fg);background:var(--ac)}
-button{box-shadow:0 4px 0 #0005}button:active{transform:translateY(3px);box-shadow:none}button:disabled{opacity:.4}
+:root{--bg:#141a33;--bg2:#2a1f5c;--card:#ffffff14;--ac:#6c5cff;--fg:#fff}
+[data-t=ocean]{--bg:#04222d;--bg2:#0a5a6a;--ac:#0fb5ac}
+[data-t=candy]{--bg:#2d0f2b;--bg2:#7a2a66;--ac:#f2569a}
+[data-t=gold]{--bg:#141008;--bg2:#4d3b0c;--ac:#c99a12}
+body{margin:0;padding:14px 16px 100px;font:600 17px system-ui,sans-serif;color:var(--fg);text-align:center;min-height:100vh;background:linear-gradient(160deg,var(--bg),var(--bg2)) fixed}
+button,input{box-sizing:border-box;font:inherit;border:0;border-radius:18px;padding:15px;width:100%;margin:6px 0;color:var(--fg);background:var(--ac)}
+button{box-shadow:0 5px 0 #0006,inset 0 1px 0 #fff5;transition:transform .08s}button:active{transform:translateY(4px);box-shadow:none}button:disabled{opacity:.35}
 input{background:var(--card);border:2px solid var(--ac)}
-.card{background:var(--card);border-radius:20px;padding:18px;margin:10px 0;white-space:pre-line}
-.row{display:flex;gap:8px}.bar{height:10px;background:var(--card);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#4cd964;transition:width .3s}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px 14px;background:var(--card)}
+.card{background:var(--card);border:1px solid #fff2;border-radius:22px;padding:18px;margin:12px 0;white-space:pre-line;box-shadow:0 10px 30px #0004}
+.big{font-size:23px}.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.row>button{flex:1}
+.chip{width:auto;flex:0 0 auto!important;padding:10px 14px}
+.node{width:86px;height:86px;border-radius:50%;margin:14px auto;display:block;font-size:30px;padding:0}
+.bar{height:12px;background:#0005;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#34d399,#a7f36b);transition:width .4s}
+nav{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:6px;padding:6px;border-radius:24px;background:#000a}
+nav button{margin:0;padding:11px 0;font-size:14px;background:none;box-shadow:none}
 .ok{animation:pop .4s}.no{animation:shake .4s}
-@keyframes pop{50%{transform:scale(1.06);box-shadow:0 0 30px #4cd964}}
+@keyframes pop{50%{transform:scale(1.05);box-shadow:0 0 35px #4cd964}}
 @keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
 </style></head><body>
 <div id="top" class="card"></div><div id="main"></div>
-<nav><button data-tab="home">🗺 Daraja</button><button data-tab="shop">🛍 Do‘kon</button><button id="snd"></button></nav>
+<nav><button data-tab="home">🗺 Daraja</button><button data-tab="train">🎯 Mashq</button><button data-tab="awards">🏅 Yutuq</button><button data-tab="shop">🛍 Do‘kon</button><button id="snd"></button></nav>
 <script>
 const app = window.Telegram.WebApp; app.ready(); app.expand();
 const $ = id => document.getElementById(id);
@@ -50,7 +54,7 @@ async function load(data) {
   document.documentElement.dataset.t = me.theme;
   $("top").textContent = `⭐ ${me.xp}   🔥 ${me.streak}   🪙 ${me.coins}   🧊 ${me.freeze}` + (me.boost ? `   ⚡x2 ${Math.ceil(me.boost / 60)} daq` : "");
   $("snd").textContent = sound ? "🔊" : "🔇";
-  tab === "shop" ? shop() : home();
+  ({ home, shop, train, awards })[tab]();
 }
 function home() {
   const m = $("main"); m.replaceChildren();
@@ -60,12 +64,86 @@ function home() {
   let open = true;
   me.levels.forEach((l, i) => {
     const full = l.done === l.total;
-    const card = el("div", `${full ? "🏆" : open ? "🚀" : "🔒"} ${i + 1}-daraja: ${l.done}/${l.total}`, "card");
-    card.append(bar(l.done / l.total)); m.append(card);
-    if (open && !full) add("▶️ O‘ynash", () => run(async () => show(await api("next"))), card);
+    const n = add(full ? "🏆" : open ? "🚀" : "🔒", () => run(async () => show(await api("next"))));
+    n.className = "node"; n.disabled = !open; n.style.transform = `translateX(${[0, 60, 0, -60][i % 4]}px)`;
+    m.append(el("div", `${i + 1}-daraja · ${l.done}/${l.total}`));
     open = open && full;
   });
-  if (open) add("🔁 Takrorlash", () => run(async () => show(await api("next"))));
+}
+const mix = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+function screen(title) { const m = $("main"); m.replaceChildren(el("div", title, "card big")); return m; }
+function train() {
+  screen("🎯 Mashqlar");
+  add("🧩 Gap tuzish", () => run(async () => build(mix((await api("practice")).sentences).slice(0, 5), 0)));
+  add("📘 Grammatika", () => run(async () => rules((await api("practice")).grammar)));
+  add("🔗 Juftini top", () => run(async () => match((await api("practice")).pairs)));
+}
+async function win() {
+  const { paid } = await api("reward");
+  beep(523, 659, 784, 1047);
+  screen(paid ? "🎉 Barakalla! +15 XP, +3 🪙" : "🎉 Barakalla! Bugungi mukofot limiti tugadi.").firstChild.classList.add("ok");
+  add("Davom etish", () => run(() => load()));
+}
+function feedback(ok, node) { ok ? beep(660, 990) : beep(220, 165); node.classList.remove("ok", "no"); void node.offsetWidth; node.classList.add(ok ? "ok" : "no"); }
+function build(list, n) {
+  if (n === list.length) return run(win);
+  const [target, uz] = list[n], m = screen(uz), line = el("div", "", "card big"), words = el("div", "", "row");
+  m.append(line, words);
+  let got = [];
+  const draw = () => {
+    words.replaceChildren(); got = []; line.textContent = "…";
+    mix(target.split(" ")).forEach(w => {
+      const b = add(w, () => {
+        got.push(w); b.disabled = true; line.textContent = got.join(" ");
+        if (got.length < target.split(" ").length) return;
+        const ok = got.join(" ") === target; feedback(ok, line);
+        setTimeout(() => ok ? build(list, n + 1) : draw(), 900);
+      }, words);
+      b.className = "chip";
+    });
+  };
+  draw();
+}
+function rules(list) {
+  screen("📘 Mavzuni tanlang");
+  list.forEach(g => add(g.title, () => {
+    screen(g.title + "\n\n" + g.rule); add("Mashqni boshlash", () => quiz(g, 0));
+  }));
+}
+function quiz(g, n) {
+  if (n === g.q.length) return run(win);
+  const [text, options] = g.q[n], m = screen(text), note = el("div", g.rule, "card");
+  let done = false;
+  mix([...options]).forEach(o => add(o, () => {
+    if (done) return;
+    const ok = o === options[0]; feedback(ok, m.firstChild);
+    if (!ok) return;
+    done = true; setTimeout(() => quiz(g, n + 1), 800);
+  }));
+  m.append(note);
+}
+function match(pairs) {
+  const m = screen("🔗 Juftini top"), grid = el("div", "", "row");
+  m.append(grid);
+  const cols = [0, 1].map(side => { const c = el("div"); c.style.flex = 1; grid.append(c); return mix(pairs.map((p, i) => ({ i, side, t: p[side] }))).map(x => [x, c]); });
+  let first, left = pairs.length;
+  cols.flat().forEach(([x, c]) => {
+    const b = add(x.t, () => {
+      if (!first || first.x.side === x.side) { if (first) first.b.style.outline = ""; first = { x, b }; b.style.outline = "3px solid #fff"; return; }
+      const ok = first.x.i === x.i; first.b.style.outline = ""; feedback(ok, b);
+      if (ok) { b.disabled = first.b.disabled = true; if (!--left) setTimeout(() => run(win), 500); }
+      first = null;
+    }, c);
+  });
+}
+function awards() {
+  screen("🏅 Yutuqlar");
+  [["🌱 10 ta so‘z", me.learned, 10], ["📚 50 ta so‘z", me.learned, 50], ["🧠 150 ta so‘z", me.learned, 150],
+   ["⭐ 100 XP", me.xp, 100], ["🌟 1000 XP", me.xp, 1000], ["🔥 3 kun ketma-ket", me.streak, 3], ["🚒 7 kun ketma-ket", me.streak, 7],
+   ["🎯 10 ta mashq", me.practice, 10], ["🎨 Yangi mavzu", me.owned.split(",").length - 1, 1]].forEach(([name, v, goal]) => {
+    const c = el("div", `${v >= goal ? "✅" : "🔒"} ${name} · ${Math.min(v, goal)}/${goal}`, "card");
+    c.append(bar(Math.min(v / goal, 1))); $("main").append(c);
+  });
 }
 function shop() {
   const m = $("main"); m.replaceChildren();

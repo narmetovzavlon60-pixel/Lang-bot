@@ -3,10 +3,12 @@ import ru from "../content/ru_a1_01.json";
 import core from "../content/a1_core.json";
 const extra = (course, col) => ({ course, items: core.map((w, i) => ({ id: `${course}-a1-c${i}`, word: w[col], uz: w[1], status: "draft" })) });
 const LESSONS = [en, extra("en", 0), ru, extra("ru", 2)];
+import practice from "../content/practice.json";
 const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
 
 const DAYS = [0, 1, 3, 7, 14, 30, 60, 120], BLOCK = 25, NEW = 5, BACKLOG = 40, MAX = 6;
 const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS practice(user_id INTEGER, day TEXT, n INTEGER, PRIMARY KEY(user_id,day))`,
   `CREATE TABLE IF NOT EXISTS wallet(user_id INTEGER PRIMARY KEY, coins INTEGER DEFAULT 0, theme TEXT DEFAULT 'night',
    owned TEXT DEFAULT 'night', boost_until INTEGER DEFAULT 0, freeze INTEGER DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, course TEXT DEFAULT 'en', xp INTEGER DEFAULT 0,
@@ -119,7 +121,8 @@ async function profile(env, id, buy) {
     const part = keys.slice(i, i + 10);
     levels.push({ done: part.filter(k => done.has(k)).length, total: part.length });
   }
-  return { ...w, xp: u.xp, streak: u.streak, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
+  const pr = await sql(env, "SELECT COALESCE(SUM(n),0) n FROM practice WHERE user_id=?", id).first();
+  return { ...w, learned: done.size, practice: pr.n, xp: u.xp, streak: u.streak, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
 }
 
 const setCourse = async (env, id, c) => {
@@ -202,6 +205,19 @@ export default {
     if (url.pathname === "/api/state") {
       if (body.course) await setCourse(env, who.id, body.course);
       return Response.json(await profile(env, who.id, body.buy));
+    }
+    if (url.pathname === "/api/practice") {
+      const u = await user(env, who.id);
+      const pairs = shuffle(Object.values(items(env)).filter(i => i.course === u.course)).slice(0, 5).map(i => [i.word, i.uz]);
+      return Response.json({ ...practice[u.course], pairs });
+    }
+    if (url.pathname === "/api/reward") {
+      await wallet(env, who.id);
+      // награда только за первые 15 упражнений в день, чтобы монеты не накручивали
+      const r = await sql(env, "INSERT INTO practice VALUES(?,?,1) ON CONFLICT(user_id,day) DO UPDATE SET n=n+1 WHERE n<15", who.id, day()).run();
+      if (r.meta.changes) await env.DB.batch([sql(env, "UPDATE users SET xp=xp+15 WHERE id=?", who.id),
+        sql(env, "UPDATE wallet SET coins=coins+3 WHERE user_id=?", who.id)]);
+      return Response.json({ paid: r.meta.changes > 0 });
     }
     if (url.pathname === "/api/next") {
       if (body.course) await setCourse(env, who.id, body.course);
