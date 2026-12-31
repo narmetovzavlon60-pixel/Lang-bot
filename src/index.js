@@ -1,0 +1,172 @@
+import en from "../content/en_a1_01.json";
+import ru from "../content/ru_a1_01.json";
+const LESSONS = [en, ru]; // новый урок: добавить import и сюда
+
+const DAYS = [0, 1, 3, 7, 14, 30, 60, 120], BLOCK = 25, NEW = 5, BACKLOG = 40, MAX = 6;
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, course TEXT DEFAULT 'en', xp INTEGER DEFAULT 0,
+   streak INTEGER DEFAULT 0, streak_day TEXT, day TEXT, blocks INTEGER DEFAULT 0, state TEXT)`,
+  `CREATE TABLE IF NOT EXISTS cards(user_id INTEGER, item_id TEXT, box INTEGER, due INTEGER, lapses INTEGER,
+   PRIMARY KEY(user_id,item_id))`,
+  `CREATE TABLE IF NOT EXISTS answers(id INTEGER PRIMARY KEY, user_id INTEGER, item_id TEXT, ok INTEGER, ts INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS answers_user ON answers(user_id,ts)`,
+];
+
+const items = env => Object.fromEntries(LESSONS.flatMap(l => l.items
+  .filter(i => i.status === "verified" || env.ALLOW_DRAFT === "1")
+  .map(i => [i.id, { ...i, course: l.course }])));
+const sql = (env, q, ...a) => env.DB.prepare(q).bind(...a);
+const day = (shift = 0) => new Date(Date.now() + 5 * 3600e3 + shift * 864e5).toISOString().slice(0, 10); // Toshkent
+const norm = s => s.toLowerCase().trim().replace(/ё/g, "е").replace(/[‘’ʻʼ`´]/g, "'").replace(/\s+/g, " ").replace(/[.!?]+$/, "");
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+
+async function user(env, id) {
+  await sql(env, "INSERT OR IGNORE INTO users(id) VALUES(?)", id).run();
+  await sql(env, "UPDATE users SET day=?, blocks=0, state=NULL WHERE id=? AND day IS NOT ?", day(), id, day()).run();
+  return sql(env, "SELECT * FROM users WHERE id=?", id).first();
+}
+
+async function next(env, id, block) {
+  const u = await user(env, id), all = items(env), now = Math.floor(Date.now() / 1000);
+  if (!block && u.blocks >= MAX) return { end: "Bugun yetarlicha shug‘ullandingiz 👏" };
+  block ||= { n: 0, ok: 0, fresh: 0, last: null };
+  const { results } = await sql(env, "SELECT * FROM cards WHERE user_id=?", id).all();
+  const pool = Object.keys(all).filter(k => all[k].course === u.course);
+  const seen = new Set(results.map(c => c.item_id));
+  const due = results.filter(c => c.due <= now && pool.includes(c.item_id) && c.item_id !== block.last)
+    .sort((a, b) => a.due - b.due);
+  const unseen = pool.filter(k => !seen.has(k)).sort();
+  const isNew = unseen.length > 0 && block.fresh < NEW && due.length <= BACKLOG;
+  const key = isNew ? unseen[0] : due[0]?.item_id;
+  if (block.n >= BLOCK || !key) {
+    if (!block.n) return { end: "Hozircha takrorlanadigan so‘z yo‘q. Keyinroq keling!" };
+    await sql(env, "UPDATE users SET blocks=blocks+1, state=NULL WHERE id=?", id).run();
+    return { end: `🏁 Blok tugadi: ${block.ok}/${block.n} to‘g‘ri. 5 daqiqa dam oling.` };
+  }
+  const it = all[key], box = results.find(c => c.item_id === key)?.box || 0;
+  const kind = box >= 3 ? "type" : box === 2 ? "reverse" : "choice";
+  const field = kind === "choice" ? "uz" : "word";
+  const others = [...new Set(Object.values(all).filter(x => x.course === it.course && x[field] !== it[field]).map(x => x[field]))];
+  const options = kind === "type" ? [] : shuffle([...shuffle(others).slice(0, 3), it[field]]);
+  const q = {
+    qid: crypto.randomUUID().slice(0, 8), item: key, kind, options, isNew, block,
+    text: kind === "choice" ? `${it.word} — o‘zbekcha qanday?` : `${it.uz} — ${kind === "type" ? "so‘zni yozing ✍️" : "qaysi biri?"}`,
+    hint: isNew ? `🆕 ${it.word} = ${it.uz}\n${it.example || ""}` : "",
+  };
+  await sql(env, "UPDATE users SET state=? WHERE id=?", JSON.stringify(q), id).run();
+  return q;
+}
+
+async function answer(env, id, given, qid) {
+  const u = await user(env, id), q = u.state && JSON.parse(u.state), it = q && items(env)[q.item];
+  if (!it || (qid && q.qid !== qid)) return null;
+  // двойное нажатие: ответ засчитывается только один раз
+  const claim = await sql(env, "UPDATE users SET state=NULL WHERE id=? AND state=?", id, u.state).run();
+  if (!claim.meta.changes) return null;
+  const target = q.kind === "choice" ? it.uz : it.word;
+  const ok = [target, ...(q.kind === "type" ? it.accept || [] : [])].map(norm).includes(norm(given));
+  const now = Math.floor(Date.now() / 1000);
+  const card = await sql(env, "SELECT * FROM cards WHERE user_id=? AND item_id=?", id, q.item).first();
+  const box = ok ? Math.min((card?.box || 0) + 1, 7) : Math.max((card?.box || 0) - 2, 0);
+  await env.DB.batch([
+    sql(env, "INSERT OR REPLACE INTO cards VALUES(?,?,?,?,?)", id, q.item, box,
+      now + (ok ? DAYS[box] * 86400 : 600), (card?.lapses || 0) + (ok ? 0 : 1)),
+    sql(env, "INSERT INTO answers(user_id,item_id,ok,ts) VALUES(?,?,?,?)", id, q.item, ok ? 1 : 0, now),
+    sql(env, "UPDATE users SET xp=xp+? WHERE id=?", ok ? 10 : 2, id),
+  ]);
+  const midnight = Date.parse(day() + "T00:00:00+05:00") / 1000;
+  const { n } = await sql(env, "SELECT COUNT(*) n FROM answers WHERE user_id=? AND ts>=?", id, midnight).first();
+  if (n >= 10 && u.streak_day !== day())
+    await sql(env, "UPDATE users SET streak=?, streak_day=? WHERE id=?",
+      u.streak_day === day(-1) ? u.streak + 1 : 1, day(), id).run();
+  const b = q.block;
+  return { ok, target, block: { n: b.n + 1, ok: b.ok + (ok ? 1 : 0), fresh: b.fresh + (q.isNew ? 1 : 0), last: q.item } };
+}
+
+const setCourse = async (env, id, c) => {
+  await user(env, id);
+  await sql(env, "UPDATE users SET course=?, state=NULL WHERE id=?", c === "ru" ? "ru" : "en", id).run();
+};
+const stats = async (env, id) => { const u = await user(env, id); return `⭐ XP: ${u.xp}  🔥 Kunlar: ${u.streak}  📦 Bloklar: ${u.blocks}`; };
+
+// ---------- чат ----------
+const tg = (env, method, body) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,
+  { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
+const menu = url => ({ inline_keyboard: [
+  [{ text: "📱 Mini App", web_app: { url } }],
+  [{ text: "▶️ Darsni boshlash", callback_data: "go" }],
+  [{ text: "🇬🇧 Ingliz tili", callback_data: "c:en" }, { text: "🇷🇺 Rus tili", callback_data: "c:ru" }]] });
+
+async function show(env, chat, q, url) {
+  if (q.end) return tg(env, "sendMessage", { chat_id: chat, text: q.end, reply_markup: menu(url) });
+  return tg(env, "sendMessage", { chat_id: chat, text: (q.hint ? q.hint + "\n\n" : "") + q.text,
+    reply_markup: q.options.length ? { inline_keyboard: q.options.map((o, i) => [{ text: o, callback_data: `a:${q.qid}:${i}` }]) } : undefined });
+}
+
+async function update(env, up, url) {
+  const c = up.callback_query, m = c ? c.message : up.message;
+  if (!m || m.chat.type !== "private") return;
+  const id = m.chat.id, say = text => tg(env, "sendMessage", { chat_id: id, text });
+  let given = m.text, qid;
+  if (c) {
+    await tg(env, "answerCallbackQuery", { callback_query_id: c.id });
+    if (c.data === "go") return show(env, id, await next(env, id), url);
+    if (c.data.startsWith("c:")) { await setCourse(env, id, c.data.slice(2)); return say("Tanlandi ✅"); }
+    const [, q, i] = c.data.split(":"), u = await user(env, id);
+    qid = q; given = u.state && JSON.parse(u.state).options[+i];
+  } else if (!given) return;
+  else if (given.startsWith("/stats")) return say(await stats(env, id));
+  else if (given.startsWith("/")) { await user(env, id);
+    return tg(env, "sendMessage", { chat_id: id, text: "Assalomu alaykum! Tanlang:", reply_markup: menu(url) }); }
+  const r = given && await answer(env, id, given, qid);
+  if (!r) return tg(env, "sendMessage", { chat_id: id, text: "Darsni boshlang:", reply_markup: menu(url) });
+  await say(r.ok ? "✅ To‘g‘ri! +10 XP" : `❌ To‘g‘ri javob: ${r.target} (+2 XP)`);
+  return show(env, id, await next(env, id, r.block), url);
+}
+
+// ---------- проверка подписи Mini App ----------
+const enc = new TextEncoder();
+async function hmac(key, msg) {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
+}
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+export async function verify(initData, token) {
+  const p = new URLSearchParams(initData), hash = p.get("hash");
+  p.delete("hash");
+  const check = [...p].map(([k, v]) => `${k}=${v}`).sort().join("\n");
+  if (hex(await hmac(await hmac(enc.encode("WebAppData"), token), check)) !== hash) return null;
+  if (Date.now() / 1000 - Number(p.get("auth_date")) > 86400) return null;
+  return JSON.parse(p.get("user") || "null");
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), home = url.origin + "/";
+    const secret = hex(await crypto.subtle.digest("SHA-256", enc.encode(env.BOT_TOKEN)));
+    if (url.pathname === "/setup") {
+      await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
+      const hook = await tg(env, "setWebhook", { url: home + "tg", secret_token: secret });
+      const button = await tg(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "Dars", web_app: { url: home } } });
+      return Response.json({ database: true, webhook: hook.ok, button: button.ok });
+    }
+    if (req.method !== "POST") return new Response("Not found", { status: 404 });
+    if (url.pathname === "/tg") {
+      if (req.headers.get("x-telegram-bot-api-secret-token") !== secret) return new Response("no", { status: 403 });
+      try { await update(env, await req.json(), home); } catch (e) { console.error(e); }
+      return new Response("ok");
+    }
+    const body = await req.json(), who = await verify(body.initData || "", env.BOT_TOKEN);
+    if (!who) return new Response("auth", { status: 401 });
+    if (url.pathname === "/api/next") {
+      if (body.course) await setCourse(env, who.id, body.course);
+      return Response.json({ q: await next(env, who.id), stats: await stats(env, who.id) });
+    }
+    if (url.pathname === "/api/answer") {
+      const r = await answer(env, who.id, String(body.given || "").slice(0, 100), body.qid);
+      const q = await next(env, who.id, r?.block);
+      return Response.json({ r, q, stats: await stats(env, who.id) });
+    }
+    return new Response("Not found", { status: 404 });
+  },
+};

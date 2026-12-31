@@ -1,0 +1,10 @@
+{
+  "name": "lang-bot",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "vars": { "ALLOW_DRAFT": "1" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "lang-bot-db", "database_id": "f26e6753-bb81-457c-b7ba-baac377e8d37" }
+  ]
+}
