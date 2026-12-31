@@ -1,13 +1,18 @@
 import en from "../content/en_a1_01.json";
 import ru from "../content/ru_a1_01.json";
 import core from "../content/a1_core.json";
+import more from "../content/a1_more.json";
+import a2 from "../content/a2_core.json";
 const extra = (course, col) => ({ course, items: core.map((w, i) => ({ id: `${course}-a1-c${i}`, word: w[col], uz: w[1], status: "draft" })) });
-const LESSONS = [en, extra("en", 0), ru, extra("ru", 2)];
+const pack = (course, col, rows, id, level) => ({ course, items: rows.map((w, i) => ({ id: `${course}-${id}${i}`, word: w[col], uz: w[2], level, status: "draft" })) });
+const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), pack("en", 0, a2, "b", "A2"),
+  ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), pack("ru", 1, a2, "b", "A2")];
 import practice from "../content/practice.json";
 const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
 
 const DAYS = [0, 1, 3, 7, 14, 30, 60, 120], BLOCK = 25, NEW = 5, BACKLOG = 40, MAX = 6;
 const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS players(user_id INTEGER PRIMARY KEY, name TEXT)`,
   `CREATE TABLE IF NOT EXISTS practice(user_id INTEGER, day TEXT, n INTEGER, PRIMARY KEY(user_id,day))`,
   `CREATE TABLE IF NOT EXISTS wallet(user_id INTEGER PRIMARY KEY, coins INTEGER DEFAULT 0, theme TEXT DEFAULT 'night',
    owned TEXT DEFAULT 'night', boost_until INTEGER DEFAULT 0, freeze INTEGER DEFAULT 0)`,
@@ -119,7 +124,7 @@ async function profile(env, id, buy) {
   const done = new Set(results.map(c => c.item_id)), levels = [];
   for (let i = 0; i < keys.length; i += 10) {
     const part = keys.slice(i, i + 10);
-    levels.push({ done: part.filter(k => done.has(k)).length, total: part.length });
+    levels.push({ done: part.filter(k => done.has(k)).length, total: part.length, level: all[part[0]].level || "A1" });
   }
   const pr = await sql(env, "SELECT COALESCE(SUM(n),0) n FROM practice WHERE user_id=?", id).first();
   return { ...w, learned: done.size, practice: pr.n, xp: u.xp, streak: u.streak, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
@@ -202,7 +207,17 @@ export default {
     await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
     const body = await req.json(), who = await verify(body.initData || "", env.BOT_TOKEN);
     if (!who) return new Response("auth", { status: 401 });
+    if (url.pathname === "/api/top") {
+      await sql(env, "INSERT OR REPLACE INTO players VALUES(?,?)", who.id, String(who.first_name || "?").slice(0, 16)).run();
+      const d = new Date(day() + "T00:00:00+05:00"), monday = d.getTime() / 1000 - ((new Date(day()).getUTCDay() + 6) % 7) * 86400;
+      const query = body.all
+        ? sql(env, "SELECT p.user_id id, p.name, u.xp FROM players p JOIN users u ON u.id=p.user_id ORDER BY u.xp DESC")
+        : sql(env, "SELECT p.user_id id, p.name, SUM(CASE a.ok WHEN 1 THEN 10 ELSE 2 END) xp FROM answers a JOIN players p ON p.user_id=a.user_id WHERE a.ts>=? GROUP BY p.user_id ORDER BY xp DESC", monday);
+      const rows = (await query.all()).results.map((r, i) => ({ rank: i + 1, name: r.name, xp: r.xp, me: r.id === who.id }));
+      return Response.json(rows.filter(r => r.rank <= 20 || r.me));
+    }
     if (url.pathname === "/api/state") {
+      await env.DB.prepare("INSERT OR REPLACE INTO players VALUES(?,?)").bind(who.id, String(who.first_name || "?").slice(0, 16)).run();
       if (body.course) await setCourse(env, who.id, body.course);
       return Response.json(await profile(env, who.id, body.buy));
     }
