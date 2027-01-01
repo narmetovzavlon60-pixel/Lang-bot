@@ -294,6 +294,26 @@ export default {
         sql(env, "UPDATE wallet SET coins=coins+3 WHERE user_id=?", who.id)]);
       return Response.json({ paid: r.meta.changes > 0 });
     }
+    if (url.pathname === "/api/lesson") {
+      const u = await user(env, who.id), all = items(env);
+      const ids = levelKeys(all, u.course)[body.level] || [];
+      if (!body.done) return Response.json(ids.map(id => ({ id, word: all[id].word, uz: all[id].uz, example: all[id].example || "" })));
+      // итог урока: слово без ошибок уходит на повторение завтра, с ошибкой вернётся через 10 минут
+      const wrong = new Set(Array.isArray(body.wrong) ? body.wrong : []), now = Math.floor(Date.now() / 1000);
+      const { results } = await sql(env, "SELECT item_id, box FROM cards WHERE user_id=?", who.id).all();
+      const learned = new Set(results.filter(c => c.box > 0).map(c => c.item_id));
+      const fresh = ids.filter(id => !learned.has(id)), good = fresh.filter(id => !wrong.has(id)).length;
+      await wallet(env, who.id);
+      if (fresh.length) await env.DB.batch([
+        ...fresh.map(id => sql(env, "INSERT OR REPLACE INTO cards VALUES(?,?,?,?,?)", who.id, id,
+          wrong.has(id) ? 0 : 1, now + (wrong.has(id) ? 600 : 86400), wrong.has(id) ? 1 : 0)),
+        ...fresh.map(id => sql(env, "INSERT INTO answers(user_id,item_id,ok,ts) VALUES(?,?,?,?)", who.id, id, wrong.has(id) ? 0 : 1, now)),
+        sql(env, "UPDATE users SET xp=xp+? WHERE id=?", good * 10, who.id),
+        sql(env, "UPDATE wallet SET coins=coins+? WHERE user_id=?", good, who.id)]);
+      if (u.streak_day !== day() && fresh.length >= 5)
+        await sql(env, "UPDATE users SET streak=?, streak_day=? WHERE id=?", u.streak_day === day(-1) ? u.streak + 1 : 1, day(), who.id).run();
+      return Response.json({ good, total: fresh.length });
+    }
     if (url.pathname === "/api/next") {
       if (body.course) await setCourse(env, who.id, body.course);
       return Response.json({ q: await next(env, who.id, null, Number.isInteger(body.level) ? body.level : null) });
