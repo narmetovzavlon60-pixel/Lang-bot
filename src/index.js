@@ -80,7 +80,7 @@ async function next(env, id, block, level) {
   const it = all[key], box = results.find(c => c.item_id === key)?.box || 0;
   const kind = box >= 3 ? "type" : box === 2 ? "reverse" : "choice";
   const field = kind === "choice" ? "uz" : "word";
-  const others = [...new Set(Object.values(all).filter(x => x.course === it.course && x[field] !== it[field]).map(x => x[field]))];
+  const others = [...new Set(Object.values(all).filter(x => x.course === it.course && x[field].split(" (")[0] !== it[field].split(" (")[0]).map(x => x[field]))];
   const options = kind === "type" ? [] : shuffle([...shuffle(others).slice(0, 3), it[field]]);
   const q = {
     qid: crypto.randomUUID().slice(0, 8), item: key, kind, options, isNew: fresh, block,

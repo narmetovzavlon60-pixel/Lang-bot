@@ -18,6 +18,10 @@ input{background:var(--card);border:2px solid var(--ac)}
 nav{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:6px;padding:6px;border-radius:24px;background:#000a}
 nav button{margin:0;padding:8px 0;font-size:12px;white-space:pre-line;line-height:1.5;background:none;box-shadow:none}
 body.typing nav{display:none}
+.good{background:#22a55b!important}.bad{background:#d9465f!important}
+.node.full{background:linear-gradient(145deg,#ffd54a,#e8930c)}.node.lock{background:#ffffff22}
+.node.now{animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 12px #6c5cff44}}
+#top{font-size:19px;position:sticky;top:6px;z-index:2;background:#000a;padding:12px;border-radius:30px}
 .ok{animation:pop .4s}.no{animation:shake .4s}
 @keyframes pop{50%{transform:scale(1.05);box-shadow:0 0 35px #4cd964}}
 @keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
@@ -84,7 +88,7 @@ function home() {
   me.levels.forEach((l, i) => {
     const full = l.done === l.total;
     const n = add(full ? "🏆" : open ? "🚀" : "🔒", () => run(async () => show(await api("next", { level: i }))));
-    n.className = "node"; n.disabled = !open; n.style.transform = `translateX(${[0, 60, 0, -60][i % 4]}px)`;
+    n.className = "node " + (full ? "full" : open ? "now" : "lock"); n.disabled = !open; n.style.transform = `translateX(${[0, 60, 0, -60][i % 4]}px)`;
     m.append(el("div", `${l.level} · ${L ? `${tr("daraja")} ${i + 1}` : `${i + 1}-daraja`} · ${l.done}/${l.total}${l.theme ? "\n" + tr(l.theme) : ""}`, "label"));
     open = open && full;
   });
@@ -97,7 +101,7 @@ function train() {
   add("📘 Grammatika", () => run(async () => rules((await api("practice")).grammar)));
   add("🔗 Juftini top", () => run(async () => match((await api("practice")).pairs)));
   add("📖 O‘qish", () => run(async () => texts((await api("practice")).reading)));
-  add("✍️ Yozish", () => run(async () => writing(mix((await api("practice")).sentences).slice(0, 5).map(([a, b]) => [b, a]), 0)));
+  add("✍️ Yozish", () => run(async () => writing(mix((await api("practice")).sentences).slice(0, 5).map(([a, b, alts]) => [b, a, alts]), 0)));
   add("🩹 Xatolarim", () => run(async () => {
     const latin = (await api("state")).course === "en";
     const list = [...saved().filter(p => /[а-я]/i.test(p[1]) !== latin), ...(await api("practice")).mistakes.map(([w, uz]) => [uz, w])];
@@ -114,7 +118,7 @@ async function win() {
 function feedback(ok, node) { ok ? beep(660, 990) : beep(220, 165); node.classList.remove("ok", "no"); void node.offsetWidth; node.classList.add(ok ? "ok" : "no"); }
 function build(list, n) {
   if (n === list.length) return run(win);
-  const [target, uz] = list[n], m = screen(uz), line = el("div", "", "card big"), words = el("div", "", "row");
+  const [target, uz, alts = []] = list[n], m = screen(uz), line = el("div", "", "card big"), words = el("div", "", "row");
   m.append(line, words);
   let got = [];
   const draw = () => {
@@ -123,7 +127,7 @@ function build(list, n) {
       const b = add(w, () => {
         got.push(w); b.disabled = true; line.textContent = got.join(" ");
         if (got.length < target.split(" ").length) return;
-        const ok = got.join(" ") === target; feedback(ok, line);
+        const ok = [target, ...alts].some(t => clean(t) === clean(got.join(" "))); feedback(ok, line);
         setTimeout(() => ok ? build(list, n + 1) : draw(), 900);
       }, words);
       b.className = "chip";
@@ -143,7 +147,7 @@ function quiz(g, n) {
   let done = false;
   mix([...options]).forEach(o => add(o, () => {
     if (done) return;
-    const ok = o === options[0]; feedback(ok, m.firstChild);
+    const ok = o === options[0]; feedback(ok, m.firstChild); paint(o, ok ? o : null);
     if (!ok) return;
     done = true; setTimeout(() => quiz(g, n + 1), 800);
   }));
@@ -169,9 +173,9 @@ function series(list, n, right, done) {
   const [text, options, context] = list[n], m = screen(`${n + 1}/${list.length}\n${text}`);
   if (context) m.prepend(el("div", context, "card"));
   let answered = false;
-  mix([...options]).forEach(o => add(o, () => {
+  mix([...options]).forEach(o => add(o, function pick() {
     if (answered) return; answered = true;
-    const ok = o === options[0]; feedback(ok, m);
+    const ok = o === options[0]; feedback(ok, m); paint(o, options[0]);
     if (!ok) m.append(el("div", tr("❌ To‘g‘ri javob: ") + options[0], "card"));
     setTimeout(() => series(list, n + 1, right + (ok ? 1 : 0), done), ok ? 700 : 1800);
   }));
@@ -192,10 +196,14 @@ function remember(pair, wrong) {
   localStorage.setItem("wmist", JSON.stringify((wrong ? [pair, ...rest] : rest).slice(0, 10)));
 }
 // в русском местоимения я/ты/мы/вы можно опускать
-const same = (a, b) => { const f = s => clean(s).split(" ").filter(w => !["я", "ты", "мы", "вы"].includes(w)).join(" "); return f(a) === f(b); };
+const expand = s => s.toLowerCase().replace(/[’‘]/g, "'").replace(/\bi'm\b/g, "i am").replace(/\bcan't\b/g, "cannot").replace(/n't\b/g, " not").replace(/'ll\b/g, " will").replace(/'re\b/g, " are").replace(/\b(it|he|she|that|there)'s\b/g, "$1 is");
+const same = (a, b) => {
+  const f = s => { const w = clean(expand(s)).split(" ").filter(w => !["я", "ты", "мы", "вы"].includes(w)); return (/[а-я]/.test(w.join("")) ? w.sort() : w).join(" "); };
+  return f(a) === f(b);
+};
 function writing(list, n) {
   if (n === list.length) return run(win);
-  const [prompt, answer] = list[n], m = screen(`${n + 1}/${list.length}\n${prompt}`), input = el("input"), note = el("div", "", "card");
+  const [prompt, answer, alts = []] = list[n], m = screen(`${n + 1}/${list.length}\n${prompt}`), input = el("input"), note = el("div", "", "card");
   input.autocapitalize = "off"; input.autocomplete = "off"; m.append(input);
   note.hidden = true;
   input.onkeydown = e => { if (e.key === "Enter") check.click(); };
@@ -203,7 +211,7 @@ function writing(list, n) {
   input.onblur = () => setTimeout(() => document.body.classList.remove("typing"), 200);
   const check = add("Tekshirish", () => {
     if (!input.value.trim()) return;
-    const ok = same(input.value, answer); feedback(ok, input);
+    const ok = [answer, ...alts].some(a => same(input.value, a)); feedback(ok, input);
     if (!ok) remember(list[n], true); else if (note.hidden) remember(list[n], false);
     if (ok) return setTimeout(() => writing(list, n + 1), 800);
     // ученик видит образец и переписывает его сам
@@ -264,6 +272,11 @@ function shop() {
     b.disabled = !have && me.coins < price;
   }
 }
+function paint(chosen, right) {
+  $("main").querySelectorAll("button").forEach(b => {
+    if (b.textContent === right) b.className = "good"; else if (b.textContent === chosen) b.className = "bad";
+  });
+}
 function show({ q, r }) {
   const m = $("main"); m.replaceChildren();
   if (q.end) {
@@ -276,6 +289,7 @@ function show({ q, r }) {
   m.append(el("div", (q.hint ? q.hint + "\n\n" : "") + ask(q.text), "card " + (r ? r.ok ? "ok" : "no" : "")));
   const send = given => run(async () => {
     const d = await api("answer", { qid: q.qid, given });
+    if (d.r) { paint(given, d.r.target); await new Promise(f => setTimeout(f, d.r.ok ? 500 : 1400)); }
     if (d.r) { d.r.ok ? beep(660, 990) : beep(220, 165); app.HapticFeedback?.notificationOccurred(d.r.ok ? "success" : "error"); }
     show(d);
   });
