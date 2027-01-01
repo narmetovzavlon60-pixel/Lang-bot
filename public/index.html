@@ -19,6 +19,9 @@ input{background:var(--card);border:2px solid var(--ac)}
 nav{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:6px;padding:6px;border-radius:24px;background:#000a}
 nav button{margin:0;padding:8px 0;font-size:12px;white-space:pre-line;line-height:1.5;background:none;box-shadow:none}
 body.typing nav{display:none}
+body.wait:before{content:"";position:fixed;top:0;left:0;height:4px;width:40%;background:#4cd964;z-index:9;animation:load 1s infinite}
+@keyframes load{from{left:-40%}to{left:100%}}
+button:active{opacity:.7}
 .good{background:#22a55b!important}.bad{background:#d9465f!important}
 .node.full{background:linear-gradient(145deg,#ffd54a,#e8930c)}.node.lock{background:#ffffff22}
 .node.now{animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 12px #6c5cff44}}
@@ -42,15 +45,22 @@ function beep(...notes) {
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .16);
   });
 }
+let stale, cached, view = 0;
+// отложенный переход отменяется, если ученик уже ушёл на другой экран
+const later = (fn, ms) => { const v = view; setTimeout(() => v === view && fn(), ms); };
+const clear = () => { view++; const m = $("main"); m.replaceChildren(); return m; };
+const practiceData = async () => cached ||= await api("practice");
+const opt = (text, fn, box) => { const b = add(text, fn, box); b.textContent = text; return b; }; // ответы не переводим
 async function api(path, data = {}) {
+  if (/answer|reward|result|next/.test(path)) { stale = true; cached = null; }
   const res = await fetch("/api/" + path, { method: "POST", body: JSON.stringify({ ...data, initData: app.initData }) });
   if (!res.ok) throw new Error(res.status === 401 ? "Telegram ichidan qayta oching" : res.status + ": " + await res.text());
   return res.json();
 }
 async function run(fn) {
-  if (busy) return; busy = true;
+  if (busy) return; busy = true; document.body.classList.add("wait");
   try { await fn(); } catch (e) { $("main").prepend(el("div", e.message, "card")); }
-  busy = false;
+  busy = false; document.body.classList.remove("wait");
 }
 const D = {"daq": ["мин", "min"], "🕳 Matndagi bo‘shliqlar": ["🕳 Пропуски в тексте", "🕳 Fill the gaps"], "📝 Insho": ["📝 Сочинение", "📝 Essay"], "Mening kunim": ["Мой день", "My day"], "Sevimli mashg‘ulot": ["Любимое занятие", "My hobby"], "Internet: foyda va zarar": ["Интернет: польза и вред", "The internet: pros and cons"], "so‘z": ["слов", "words"], "So‘zlar takrorlanmagan": ["Слова не повторяются по кругу", "Words are varied"], "Bosh harf va tinish belgisi": ["Заглавная буква и знак в конце", "Capital letter and end mark"], "Namuna bilan solishtiring:": ["Сравни с образцом:", "Compare with the model:"], "Grammatika avtomatik tekshirilmaydi, o‘qituvchiga ko‘rsating.": ["Грамматика автоматически не проверяется, покажи учителю.", "Grammar is not checked automatically, show your teacher."], "boshlang‘ich to‘plam": ["начальный набор", "starter set"], "Ilm-fan": ["Наука", "Science"], "Iqtisodiyot": ["Экономика", "Economy"], "Ommaviy axborot": ["СМИ", "Media"], "Huquq va tartib": ["Право и порядок", "Law and order"], "Ruhiyat": ["Психология", "Psychology"], "Taraqqiyot": ["Развитие", "Development"], "Baholash": ["Оценка", "Evaluation"], "Ta’lim": ["Образование", "Education"], "Ish va martaba": ["Работа и карьера", "Work and career"], "Texnologiya": ["Технологии", "Technology"], "Atrof-muhit": ["Окружающая среда", "Environment"], "Madaniyat": ["Культура", "Culture"], "Munosabatlar": ["Отношения", "Relationships"], "Jamiyat": ["Общество", "Society"], "Fikr bildirish": ["Мнение", "Opinions"], "Yakuniy imtihon":["Итоговый экзамен","Final exam"],"📜 Sertifikat":["📜 Сертификат","📜 Certificate"],"Ilova sertifikati, rasmiy CEFR hujjati emas.":["Сертификат приложения, не официальный документ CEFR.","App certificate, not an official CEFR document."],"Sayohatda": ["Путешествие", "Travel"], "Shaharda": ["В городе", "In town"], "Tabiat hodisalari": ["Природа и погода", "Nature"], "Kasb egalari": ["Профессии", "Jobs"], "Uy-ro‘zg‘or": ["Дом и хозяйство", "Household"], "Salomatlik": ["Здоровье", "Health"], "Xarid": ["Покупки", "Shopping"], "Ravishlar": ["Наречия", "Adverbs"], "Muhim fe’llar": ["Важные глаголы", "Key verbs"], "Xarakter": ["Характер и чувства", "Character"], "Salomlashish": ["Приветствия", "Greetings"], "Olmoshlar": ["Местоимения", "Pronouns"], "Savol so‘zlari": ["Вопросительные слова", "Question words"], "Joylashuv": ["Предлоги места", "Prepositions"], "Kiyimlar": ["Одежда", "Clothes"], "Shirinlik va mevalar": ["Еда и фрукты", "Food"], "Hayvonlar": ["Животные", "Animals"], "Sinfxonada": ["В классе", "Classroom"], "Harakatlar": ["Действия", "Actions"], "Sifatlar": ["Признаки", "Describing"], "📖 O‘qish":["📖 Чтение","📖 Reading"],"✍️ Yozish":["✍️ Письмо","✍️ Writing"],"🩹 Xatolarim":["🩹 Мои ошибки","🩹 My mistakes"],"📝 Test":["📝 Тест","📝 Test"],"Xatolar yo‘q 👍":["Ошибок нет 👍","No mistakes 👍"],"O‘tish balli: 80%":["Проходной балл: 80%","Pass mark: 80%"],"Yana bir marta urinib ko‘ring 💪":["Попробуй ещё раз 💪","Try again 💪"], "🎯 Mashqlar": ["🎯 Упражнения", "🎯 Practice"], "🧩 Gap tuzish": ["🧩 Собери предложение", "🧩 Build a sentence"], "📘 Grammatika": ["📘 Грамматика", "📘 Grammar"], "🔗 Juftini top": ["🔗 Найди пару", "🔗 Match pairs"], "Davom etish": ["Продолжить", "Continue"], "Tekshirish": ["Проверить", "Check"], "Mashqni boshlash": ["Начать", "Start"], "📘 Mavzuni tanlang": ["📘 Выбери тему", "📘 Choose a topic"], "🏅 Yutuqlar": ["🏅 Достижения", "🏅 Awards"], "🏆 Reyting": ["🏆 Рейтинг", "🏆 Leaderboard"], "Hafta": ["Неделя", "Week"], "Umumiy": ["За всё время", "All time"], "✅ To‘g‘ri!": ["✅ Верно!", "✅ Correct!"], "❌ To‘g‘ri javob: ": ["❌ Правильный ответ: ", "❌ Correct answer: "], "daraja": ["уровень", "level"], "🎉 Barakalla! +15 XP, +3 🪙": ["🎉 Молодец! +15 XP, +3 🪙", "🎉 Well done! +15 XP, +3 🪙"], "🎉 Barakalla! Bugungi mukofot limiti tugadi.": ["🎉 Молодец! Лимит наград на сегодня исчерпан.", "🎉 Well done! Today’s reward limit is reached."], "o‘zbekcha qanday?": ["как по-узбекски?", "what is it in Uzbek?"], "so‘zni yozing ✍️": ["напиши слово ✍️", "type the word ✍️"], "qaysi biri?": ["какое слово?", "which one?"], "🌙 Tun": ["🌙 Ночь", "🌙 Night"], "🌊 Okean": ["🌊 Океан", "🌊 Ocean"], "🍬 Shirinlik": ["🍬 Сладость", "🍬 Candy"], "👑 Oltin": ["👑 Золото", "👑 Gold"], "⚡ 2x XP va tanga (15 daq)": ["⚡ 2x XP и монеты (15 мин)", "⚡ 2x XP and coins (15 min)"], "🧊 Seriyani saqlash": ["🧊 Заморозка серии", "🧊 Streak freeze"], "🌱 10 ta so‘z": ["🌱 10 слов", "🌱 10 words"], "📚 50 ta so‘z": ["📚 50 слов", "📚 50 words"], "🧠 150 ta so‘z": ["🧠 150 слов", "🧠 150 words"], "⭐ 100 XP": ["⭐ 100 XP", "⭐ 100 XP"], "🌟 1000 XP": ["🌟 1000 XP", "🌟 1000 XP"], "🔥 3 kun ketma-ket": ["🔥 3 дня подряд", "🔥 3-day streak"], "🚒 7 kun ketma-ket": ["🚒 7 дней подряд", "🚒 7-day streak"], "🎯 10 ta mashq": ["🎯 10 упражнений", "🎯 10 exercises"], "🎨 Yangi mavzu": ["🎨 Новая тема", "🎨 New theme"], "🗺 Daraja": ["🗺 Уровни", "🗺 Levels"], "🎯 Mashq": ["🎯 Практика", "🎯 Train"], "🏅 Yutuq": ["🏅 Награды", "🏅 Awards"], "🏆 Top": ["🏆 Топ", "🏆 Top"], "🛍 Do‘kon": ["🛍 Магазин", "🛍 Shop"], "🏁 Blok tugadi": ["🏁 Блок пройден", "🏁 Block finished"], "5 daqiqa dam oling.": ["Отдохни 5 минут.", "Rest for 5 minutes."], "Bugun yetarlicha shug‘ullandingiz 👏": ["Сегодня ты хорошо позанимался 👏", "Great work for today 👏"], "Hozircha takrorlanadigan so‘z yo‘q. Keyinroq keling!": ["Пока нечего повторять. Зайди позже!", "Nothing to review yet. Come back later!"], "Hali hech kim yo‘q": ["Пока никого нет", "Nobody yet"]};
 const LANGS = ["uz", "ru", "en"];
@@ -73,7 +83,10 @@ function el(tag, text, cls) { const e = document.createElement(tag); if (text) e
 function add(text, fn, box = $("main")) { const b = el("button", text); b.onclick = () => { beep(440); fn(); }; box.append(b); return b; }
 function bar(part) { const d = el("div", "", "bar"), i = el("i"); i.style.width = part * 100 + "%"; d.append(i); return d; }
 async function load(data) {
-  me = await api("state", data);
+  me = await api("state", data); stale = false; cached = null;
+  await paintPage();
+}
+async function paintPage() {
   document.documentElement.dataset.t = me.theme;
   $("top").textContent = `⭐ ${me.xp}   🔥 ${me.streak}   🪙 ${me.coins}   🧊 ${me.freeze}` + (me.boost ? `   ⚡x2 ${Math.ceil(me.boost / 60)} ${tr("daq")}` : "");
   $("snd").textContent = sound ? "🔊" : "🔇";
@@ -81,7 +94,7 @@ async function load(data) {
   await ({ home, shop, train, awards, top: rating })[tab]();
 }
 function home() {
-  const m = $("main"); m.replaceChildren();
+  const m = clear();
   const row = el("div", "", "row"); m.append(row);
   for (const [c, t] of [["en", "🇬🇧 English"], ["ru", "🇷🇺 Русский"]])
     add((me.course === c ? "✓ " : "") + t, () => run(() => load({ course: c })), row);
@@ -103,22 +116,22 @@ function home() {
   });
 }
 const mix = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-function screen(title) { scrollTo(0, 0); const m = $("main"); m.replaceChildren(el("div", title, "card big")); return m; }
+function screen(title) { view++; scrollTo(0, 0); const m = $("main"); m.replaceChildren(el("div", title, "card big")); return m; }
 function train() {
   screen("🎯 Mashqlar");
-  add("🧩 Gap tuzish", () => run(async () => build(mix((await api("practice")).sentences).slice(0, 5), 0)));
-  add("📘 Grammatika", () => run(async () => rules((await api("practice")).grammar)));
-  add("🔗 Juftini top", () => run(async () => match((await api("practice")).pairs)));
-  add("📖 O‘qish", () => run(async () => texts((await api("practice")).reading)));
-  add("✍️ Yozish", () => run(async () => writing(mix((await api("practice")).sentences).slice(0, 5).map(([a, b, alts]) => [b, a, alts]), 0)));
+  add("🧩 Gap tuzish", () => run(async () => build(mix((await practiceData()).sentences).slice(0, 5), 0)));
+  add("📘 Grammatika", () => run(async () => rules((await practiceData()).grammar)));
+  add("🔗 Juftini top", () => run(async () => match((await practiceData()).pairs)));
+  add("📖 O‘qish", () => run(async () => texts((await practiceData()).reading)));
+  add("✍️ Yozish", () => run(async () => writing(mix((await practiceData()).sentences).slice(0, 5).map(([a, b, alts]) => [b, a, alts]), 0)));
   add("🩹 Xatolarim", () => run(async () => {
-    const latin = (await api("state")).course === "en";
-    const list = [...saved().filter(p => /[а-я]/i.test(p[1]) !== latin), ...(await api("practice")).mistakes.map(([w, uz]) => [uz, w])];
+    const latin = me.course === "en";
+    const list = [...saved().filter(p => /[а-я]/i.test(p[1]) !== latin), ...(await practiceData()).mistakes.map(([w, uz]) => [uz, w])];
     list.length ? writing(list, 0) : screen(tr("Xatolar yo‘q 👍"));
   }));
-  add("🕳 Matndagi bo‘shliqlar", () => run(async () => clozes((await api("practice")).cloze)));
-  add("📝 Insho", () => run(async () => essays((await api("practice")).write)));
-  add("📝 Test", () => run(async () => tests(await api("practice"))));
+  add("🕳 Matndagi bo‘shliqlar", () => run(async () => clozes((await practiceData()).cloze)));
+  add("📝 Insho", () => run(async () => essays((await practiceData()).write)));
+  add("📝 Test", () => run(async () => tests(await practiceData())));
 }
 async function win() {
   const { paid } = await api("reward");
@@ -135,11 +148,11 @@ function build(list, n) {
   const draw = () => {
     words.replaceChildren(); got = []; line.textContent = "…";
     mix(target.split(" ")).forEach(w => {
-      const b = add(w, () => {
+      const b = opt(w, () => {
         got.push(w); b.disabled = true; line.textContent = got.join(" ");
         if (got.length < target.split(" ").length) return;
         const ok = [target, ...alts].some(t => clean(t) === clean(got.join(" "))); feedback(ok, line);
-        setTimeout(() => ok ? build(list, n + 1) : draw(), 900);
+        later(() => ok ? build(list, n + 1) : draw(), 700);
       }, words);
       b.className = "chip";
     });
@@ -156,11 +169,11 @@ function quiz(g, n) {
   if (n === g.q.length) return run(win);
   const [text, options] = g.q[n], m = screen(text), note = el("div", ruleText(g), "card");
   let done = false;
-  mix([...options]).forEach(o => add(o, () => {
+  mix([...options]).forEach(o => opt(o, () => {
     if (done) return;
     const ok = o === options[0]; feedback(ok, m.firstChild); paint(o, ok ? o : null);
     if (!ok) return;
-    done = true; setTimeout(() => quiz(g, n + 1), 800);
+    done = true; later(() => quiz(g, n + 1), 600);
   }));
   m.append(note);
 }
@@ -170,7 +183,7 @@ function match(pairs) {
   const cols = [0, 1].map(side => { const c = el("div"); c.style.flex = 1; grid.append(c); return mix(pairs.map((p, i) => ({ i, side, t: p[side] }))).map(x => [x, c]); });
   let first, left = pairs.length;
   cols.flat().forEach(([x, c]) => {
-    const b = add(x.t, () => {
+    const b = opt(x.t, () => {
       if (!first || first.x.side === x.side) { if (first) first.b.style.outline = ""; first = { x, b }; b.style.outline = "3px solid #fff"; return; }
       const ok = first.x.i === x.i; first.b.style.outline = ""; feedback(ok, b);
       if (ok) { b.disabled = first.b.disabled = true; if (!--left) setTimeout(() => run(win), 500); }
@@ -184,11 +197,11 @@ function series(list, n, right, done) {
   const [text, options, context] = list[n], m = screen(`${n + 1}/${list.length}\n${text}`);
   if (context) m.prepend(el("div", context, "card"));
   let answered = false;
-  mix([...options]).forEach(o => add(o, function pick() {
+  mix([...options]).forEach(o => opt(o, () => {
     if (answered) return; answered = true;
     const ok = o === options[0]; feedback(ok, m); paint(o, options[0]);
     if (!ok) m.append(el("div", tr("❌ To‘g‘ri javob: ") + options[0], "card"));
-    setTimeout(() => series(list, n + 1, right + (ok ? 1 : 0), done), ok ? 700 : 1800);
+    later(() => series(list, n + 1, right + (ok ? 1 : 0), done), ok ? 500 : 1600);
   }));
 }
 function finish(score, pass) {
@@ -224,7 +237,7 @@ function writing(list, n) {
     if (!input.value.trim()) return;
     const ok = [answer, ...alts].some(a => same(input.value, a)); feedback(ok, input);
     if (!ok) remember(list[n], true); else if (note.hidden) remember(list[n], false);
-    if (ok) return setTimeout(() => writing(list, n + 1), 800);
+    if (ok) return later(() => writing(list, n + 1), 600);
     // ученик видит образец и переписывает его сам
     note.hidden = false; note.textContent = tr("❌ To‘g‘ri javob: ") + answer;
   });
@@ -278,11 +291,11 @@ function cloze(t, n, wrong) {
   const text = t.text.replace(/\{([^}]+)\}/g, (_, g) => { const k = i++; return k < n ? g.split("/")[0] : k === n ? "【 ? 】" : "____"; });
   const m = screen(text);
   let done = false;
-  mix([...gaps[n]]).forEach(o => add(o, () => {
+  mix([...gaps[n]]).forEach(o => opt(o, () => {
     if (done) return;
     const ok = o === gaps[n][0]; feedback(ok, m.firstChild); paint(o, ok ? o : null);
     if (!ok) { wrong++; return; }
-    done = true; setTimeout(() => cloze(t, n + 1, wrong), 700);
+    done = true; later(() => cloze(t, n + 1, wrong), 500);
   }));
 }
 function essays(list) {
@@ -322,7 +335,7 @@ function awards() {
   });
 }
 function shop() {
-  const m = $("main"); m.replaceChildren();
+  const m = clear();
   const names = { night: "🌙 Tun", ocean: "🌊 Okean", candy: "🍬 Shirinlik", gold: "👑 Oltin", boost: "⚡ 2x XP va tanga (15 daq)", freeze: "🧊 Seriyani saqlash" };
   const owned = me.owned.split(",");
   for (const [k, price] of Object.entries(me.prices)) {
@@ -337,7 +350,7 @@ function paint(chosen, right) {
   });
 }
 function show({ q, r }) {
-  const m = $("main"); m.replaceChildren();
+  const m = clear();
   if (q.end) {
     beep(523, 659, 784, 1047);
     m.append(el("div", ending(q.end), "card ok"));
@@ -347,18 +360,21 @@ function show({ q, r }) {
   if (r) m.append(el("div", r.ok ? "✅ To‘g‘ri!" : tr("❌ To‘g‘ri javob: ") + r.target));
   m.append(el("div", (q.hint ? q.hint + "\n\n" : "") + ask(q.text), "card " + (r ? r.ok ? "ok" : "no" : "")));
   const send = given => run(async () => {
-    const d = await api("answer", { qid: q.qid, given });
-    if (d.r) { paint(given, d.r.target); await new Promise(f => setTimeout(f, d.r.ok ? 500 : 1400)); }
+    const v = view, d = await api("answer", { qid: q.qid, given });
+    if (v !== view) return;
+    if (d.r) { paint(given, d.r.target); await new Promise(f => setTimeout(f, d.r.ok ? 250 : 1200)); }
+    if (v !== view) return;
     if (d.r) { d.r.ok ? beep(660, 990) : beep(220, 165); app.HapticFeedback?.notificationOccurred(d.r.ok ? "success" : "error"); }
     show(d);
   });
-  q.options.forEach(o => add(o, () => send(o)));
+  q.options.forEach(o => opt(o, () => send(o)));
   if (q.kind === "type") {
     const i = el("input"); i.autocapitalize = "off"; m.append(i);
+    i.onkeydown = e => { if (e.key === "Enter" && i.value.trim()) send(i.value); };
     add("Tekshirish", () => i.value.trim() && send(i.value));
   }
 }
-document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { beep(440); tab = b.dataset.tab; run(() => load()); });
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { beep(440); tab = b.dataset.tab; me && !stale ? paintPage() : run(() => load()); });
 $("lang").onclick = () => { L = (L + 1) % 3; localStorage.setItem("lang", LANGS[L]); run(() => load()); };
 $("snd").onclick = () => { sound = !sound; localStorage.setItem("sound", sound ? "1" : "0"); $("snd").textContent = sound ? "🔊" : "🔇"; beep(660); };
 run(() => load());

@@ -35,7 +35,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS answers_user ON answers(user_id,ts)`,
 ];
 
-const items = env => Object.fromEntries(LESSONS.flatMap(l => l.items
+const cache = {};
+const items = env => cache[env.ALLOW_DRAFT] ||= Object.fromEntries(LESSONS.flatMap(l => l.items
   .filter(i => i.status === "verified" || env.ALLOW_DRAFT === "1")
   .map(i => [i.id, { ...i, course: l.course }])));
 const sql = (env, q, ...a) => env.DB.prepare(q).bind(...a);
@@ -44,9 +45,12 @@ const norm = s => s.toLowerCase().trim().replace(/ё/g, "е").replace(/[‘’ʻ
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
 
 async function user(env, id) {
-  await sql(env, "INSERT OR IGNORE INTO users(id) VALUES(?)", id).run();
-  await sql(env, "UPDATE users SET day=?, blocks=0, state=NULL WHERE id=? AND day IS NOT ?", day(), id, day()).run();
-  return sql(env, "SELECT * FROM users WHERE id=?", id).first();
+  const get = () => sql(env, "SELECT * FROM users WHERE id=?", id).first();
+  let u = await get();
+  if (u?.day === day()) return u;
+  await env.DB.batch([sql(env, "INSERT OR IGNORE INTO users(id) VALUES(?)", id),
+    sql(env, "UPDATE users SET day=?, blocks=0, state=NULL WHERE id=?", day(), id)]);
+  return get();
 }
 
 // уровень = до 10 слов одной темы и одной ступени
@@ -59,8 +63,8 @@ function levelKeys(all, course) {
   return parts;
 }
 
-async function next(env, id, block, level) {
-  const u = await user(env, id), all = items(env), now = Math.floor(Date.now() / 1000);
+async function next(env, id, block, level, known) {
+  const u = known || await user(env, id), all = items(env), now = Math.floor(Date.now() / 1000);
   block ||= { n: 0, ok: 0, fresh: 0, last: null };
   const { results } = await sql(env, "SELECT * FROM cards WHERE user_id=?", id).all();
   const pool = Object.keys(all).filter(k => all[k].course === u.course);
@@ -105,8 +109,9 @@ async function answer(env, id, given, qid) {
   const target = q.kind === "choice" ? it.uz : it.word;
   const ok = [target, ...(q.kind === "type" ? it.accept || [] : [])].map(norm).includes(norm(given));
   const now = Math.floor(Date.now() / 1000);
-  const w = await wallet(env, id), mult = w.boost_until > now ? 2 : 1;
-  const card = await sql(env, "SELECT * FROM cards WHERE user_id=? AND item_id=?", id, q.item).first();
+  const [w, card] = await Promise.all([wallet(env, id),
+    sql(env, "SELECT * FROM cards WHERE user_id=? AND item_id=?", id, q.item).first()]);
+  const mult = w.boost_until > now ? 2 : 1;
   // повтор раньше срока не растягивает интервал
   const early = ok && card?.box > 0 && card.due > now;
   const box = early ? card.box : ok ? Math.min((card?.box || 0) + 1, 7) : Math.max((card?.box || 0) - 2, 0);
@@ -118,8 +123,9 @@ async function answer(env, id, given, qid) {
     sql(env, "UPDATE wallet SET coins=coins+? WHERE user_id=?", ok ? mult : 0, id),
   ]);
   const midnight = Date.parse(day() + "T00:00:00+05:00") / 1000;
-  const { n } = await sql(env, "SELECT COUNT(*) n FROM answers WHERE user_id=? AND ts>=?", id, midnight).first();
-  if (n >= 10 && u.streak_day !== day()) {
+  const today = u.streak_day === day() ? null
+    : await sql(env, "SELECT COUNT(*) n FROM answers WHERE user_id=? AND ts>=?", id, midnight).first();
+  if (today?.n >= 10) {
     const saved = u.streak_day === day(-2) && w.freeze > 0;
     if (saved) await sql(env, "UPDATE wallet SET freeze=freeze-1 WHERE user_id=?", id).run();
     await sql(env, "UPDATE users SET streak=?, streak_day=? WHERE id=?",
@@ -127,12 +133,15 @@ async function answer(env, id, given, qid) {
   }
   const b = q.block;
   const rest = b.queue?.filter(k => k !== q.item);
-  return { ok, target, block: { queue: rest && (ok ? rest : [...rest, q.item]), n: b.n + 1, ok: b.ok + (ok ? 1 : 0), fresh: b.fresh + (q.isNew ? 1 : 0), last: q.item } };
+  return { ok, target, user: { ...u, state: null }, block: { queue: rest && (ok ? rest : [...rest, q.item]), n: b.n + 1, ok: b.ok + (ok ? 1 : 0), fresh: b.fresh + (q.isNew ? 1 : 0), last: q.item } };
 }
 
 async function wallet(env, id) {
+  const get = () => sql(env, "SELECT * FROM wallet WHERE user_id=?", id).first();
+  const w = await get();
+  if (w) return w;
   await sql(env, "INSERT OR IGNORE INTO wallet(user_id) VALUES(?)", id).run();
-  return sql(env, "SELECT * FROM wallet WHERE user_id=?", id).first();
+  return get();
 }
 
 async function profile(env, id, buy) {
@@ -150,19 +159,23 @@ async function profile(env, id, buy) {
     w = await wallet(env, id);
   }
   const all = items(env);
-  const { results } = await sql(env, "SELECT item_id FROM cards WHERE user_id=? AND box>0", id).all();
+  const [{ results }, pr] = await Promise.all([
+    sql(env, "SELECT item_id FROM cards WHERE user_id=? AND box>0", id).all(),
+    sql(env, "SELECT COALESCE(SUM(n),0) n FROM practice WHERE user_id=?", id).first()]);
+  // серия сгорает, если пропущен день (заморозка спасает один)
+  const alive = u.streak_day >= day(-1) || (u.streak_day === day(-2) && w.freeze > 0);
   const done = new Set(results.map(c => c.item_id)), levels = [];
   for (const part of levelKeys(all, u.course)) {
     levels.push({ done: part.filter(k => done.has(k)).length, total: part.length, level: all[part[0]].level || "A1", theme: all[part[0]].theme || "" });
   }
-  const pr = await sql(env, "SELECT COALESCE(SUM(n),0) n FROM practice WHERE user_id=?", id).first();
-  return { ...w, learned: done.size, practice: pr.n, xp: u.xp, streak: u.streak, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
+  return { ...w, learned: done.size, practice: pr.n, xp: u.xp, streak: alive ? u.streak : 0, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
 }
 
 const setCourse = async (env, id, c) => {
   await user(env, id);
   await sql(env, "UPDATE users SET course=?, state=NULL WHERE id=?", c === "ru" ? "ru" : "en", id).run();
 };
+let ready; // таблицы проверяем один раз на запущенный экземпляр, а не на каждый запрос
 const stats = async (env, id) => { const u = await user(env, id); return `⭐ XP: ${u.xp}  🔥 Kunlar: ${u.streak}  📦 Bloklar: ${u.blocks}`; };
 
 // ---------- чат ----------
@@ -197,7 +210,7 @@ async function update(env, up, url) {
   const r = given && await answer(env, id, given, qid);
   if (!r) return tg(env, "sendMessage", { chat_id: id, text: "Darsni boshlang:", reply_markup: menu(url) });
   await say(r.ok ? "✅ To‘g‘ri! +10 XP" : `❌ To‘g‘ri javob: ${r.target} (+2 XP)`);
-  return show(env, id, await next(env, id, r.block), url);
+  return show(env, id, await next(env, id, r.block, null, r.user), url);
 }
 
 // ---------- проверка подписи Mini App ----------
@@ -233,7 +246,8 @@ export default {
       return new Response("ok");
     }
     try {
-    await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
+    ready ||= env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).catch(e => { ready = null; throw e; });
+    await ready;
     const body = await req.json(), who = await verify(body.initData || "", env.BOT_TOKEN);
     if (!who) return new Response("auth", { status: 401 });
     if (url.pathname === "/api/top") {
@@ -260,7 +274,7 @@ export default {
       const pairs = shuffle(Object.values(everything).filter(i => i.course === u.course && (stage ? i.level === stage : !String(i.level).startsWith("B")))).slice(0, 5).map(i => [i.word, i.uz]);
       const list = Object.values(items(env)).filter(i => i.course === u.course);
       const test = lv => shuffle(list.filter(i => (i.level || "A1") === lv)).slice(0, 12).map(i => [i.word, i.uz]);
-      const { results: bad } = await sql(env, "SELECT item_id FROM answers WHERE user_id=? AND ok=0 GROUP BY item_id ORDER BY COUNT(*) DESC LIMIT 40", who.id).all();
+      const { results: bad } = await sql(env, "SELECT item_id FROM cards WHERE user_id=? AND lapses>0 AND box<2 ORDER BY lapses DESC LIMIT 40", who.id).all();
       const all = items(env), mistakes = bad.map(b => all[b.item_id]).filter(i => i?.course === u.course).slice(0, 8).map(i => [i.word, i.uz]);
       const { results } = await sql(env, "SELECT level, best FROM results WHERE user_id=? AND course=?", who.id, u.course).all();
       return Response.json({ ...practice[u.course], sentences: practice[u.course][stage ? "sentences_" + stage.toLowerCase() : "sentences"], pairs, mistakes, reading: reading[u.course], ...extra2[u.course],
@@ -282,12 +296,12 @@ export default {
     }
     if (url.pathname === "/api/next") {
       if (body.course) await setCourse(env, who.id, body.course);
-      return Response.json({ q: await next(env, who.id, null, Number.isInteger(body.level) ? body.level : null), stats: await stats(env, who.id) });
+      return Response.json({ q: await next(env, who.id, null, Number.isInteger(body.level) ? body.level : null) });
     }
     if (url.pathname === "/api/answer") {
       const r = await answer(env, who.id, String(body.given || "").slice(0, 100), body.qid);
-      const q = await next(env, who.id, r?.block);
-      return Response.json({ r, q, stats: await stats(env, who.id) });
+      const q = await next(env, who.id, r?.block, null, r?.user);
+      return Response.json({ r: r && { ok: r.ok, target: r.target }, q });
     }
     return new Response("Not found", { status: 404 });
     } catch (e) {
