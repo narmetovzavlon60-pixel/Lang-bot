@@ -9,7 +9,7 @@ import themes4 from "../content/b2_themes.json";
 import a2 from "../content/a2_core.json";
 const extra = (course, col) => ({ course, items: core.map((w, i) => ({ id: `${course}-a1-c${i}`, word: w[col], uz: w[1], status: "draft" })) });
 const pack = (course, col, rows, id, level) => ({ course, items: rows.map((w, i) => ({ id: `${course}-${id}${i}`, word: w[col], uz: w[2], level, status: "draft" })) });
-const topic = (course, col) => ({ course, items: themes.map((w, i) => ({ id: `${course}-t${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "A1", status: "draft" })) });
+const topic = (course, col) => ({ course, items: themes.map((w, i) => ({ id: `${course}-t${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], tr: w[6] || "", level: "A1", status: "draft" })) });
 const topic2 = (course, col) => ({ course, items: themes2.map((w, i) => ({ id: `${course}-u${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "A2", status: "draft" })) });
 const topic3 = (course, col) => ({ course, items: themes3.map((w, i) => ({ id: `${course}-v${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B1", status: "draft" })) });
 const topic4 = (course, col) => ({ course, items: themes4.map((w, i) => ({ id: `${course}-x${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B2", status: "draft" })) });
@@ -67,6 +67,9 @@ function levelKeys(all, course) {
     const last = parts.at(-1);
     if (last && last.length < 10 && group(last[0]) === group(k)) last.push(k); else parts.push([k]);
   }
+  // хвост из 1–3 слов присоединяем к предыдущему уровню той же темы
+  for (let i = parts.length - 1; i > 0; i--)
+    if (parts[i].length < 4 && group(parts[i][0]) === group(parts[i - 1][0])) parts[i - 1].push(...parts.splice(i, 1)[0]);
   return parts;
 }
 
@@ -309,7 +312,9 @@ export default {
         const stage = all[ids[0]]?.level || "A1";
         const topics = practice[u.course].grammar.filter(g => (g.title.match(/^(A2|B1|B2)/)?.[1] || "A1") === stage);
         const before = levelKeys(all, u.course).slice(0, body.level).filter(p => (all[p[0]].level || "A1") === stage).length;
-        return Response.json({ grammar: topics[before % topics.length],
+        // темы идут от простой к сложной вместе с уровнями ступени
+        const count = levelKeys(all, u.course).filter(p => (all[p[0]].level || "A1") === stage).length;
+        return Response.json({ grammar: topics[Math.floor(before * topics.length / count)],
           words: ids.map(id => ({ id, word: all[id].word, uz: all[id].uz, example: all[id].example || "", tr: all[id].tr || "" })) });
       }
       // итог урока: слово без ошибок уходит на повторение завтра, с ошибкой вернётся через 10 минут

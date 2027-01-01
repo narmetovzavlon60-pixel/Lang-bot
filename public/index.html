@@ -401,7 +401,7 @@ function startLesson(level, { words, grammar }) {
       const input = el("input"); input.autocapitalize = "off"; input.autocomplete = "off"; m.append(input);
       const go = () => input.value.trim() && check(clean(input.value) === clean(w.word), w.word, input);
       input.onkeydown = e => { if (e.key === "Enter") go(); };
-      add("Tekshirish", go);
+      add("Tekshirish", go); input.focus();
     }
     // есть перевод — переводим с узбекского, иначе восстанавливаем пример
     if (kind === "build") { show(w.tr || `${w.word} = ${w.uz}`); chips(w.example); }
