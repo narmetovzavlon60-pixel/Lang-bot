@@ -16,6 +16,7 @@ const topic4 = (course, col) => ({ course, items: themes4.map((w, i) => ({ id: `
 const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), topic("en", 1), pack("en", 0, a2, "b", "A2"), topic2("en", 1), topic3("en", 1), topic4("en", 1),
   ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), topic("ru", 2), pack("ru", 1, a2, "b", "A2"), topic2("ru", 2), topic3("ru", 2), topic4("ru", 2)];
 import extra2 from "../content/extra.json";
+import a1ex from "../content/a1_examples.json";
 import reading from "../content/reading.json";
 import practice from "../content/practice.json";
 const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
@@ -35,6 +36,12 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS answers_user ON answers(user_id,ts)`,
 ];
 
+// примеры A1 с переводом: ru-слово берёт пример по своему английскому двойнику
+const byId = Object.fromEntries(LESSONS.flatMap(l => l.items.map(i => [i.id, i])));
+for (const l of LESSONS) for (const i of l.items) {
+  const ex = (!i.level || i.level === "A1") && !i.theme && a1ex[byId[i.id.replace(/^ru/, "en")]?.word];
+  if (ex) Object.assign(i, { example: ex[l.course === "en" ? 0 : 1], tr: ex[l.course === "en" ? 3 : 2] });
+}
 const cache = {};
 const items = env => cache[env.ALLOW_DRAFT] ||= Object.fromEntries(LESSONS.flatMap(l => l.items
   .filter(i => i.status === "verified" || env.ALLOW_DRAFT === "1")
@@ -297,7 +304,14 @@ export default {
     if (url.pathname === "/api/lesson") {
       const u = await user(env, who.id), all = items(env);
       const ids = levelKeys(all, u.course)[body.level] || [];
-      if (!body.done) return Response.json(ids.map(id => ({ id, word: all[id].word, uz: all[id].uz, example: all[id].example || "" })));
+      if (!body.done) {
+        // грамматика ступени: темы идут по кругу вслед за уровнями
+        const stage = all[ids[0]]?.level || "A1";
+        const topics = practice[u.course].grammar.filter(g => (g.title.match(/^(A2|B1|B2)/)?.[1] || "A1") === stage);
+        const before = levelKeys(all, u.course).slice(0, body.level).filter(p => (all[p[0]].level || "A1") === stage).length;
+        return Response.json({ grammar: topics[before % topics.length],
+          words: ids.map(id => ({ id, word: all[id].word, uz: all[id].uz, example: all[id].example || "", tr: all[id].tr || "" })) });
+      }
       // итог урока: слово без ошибок уходит на повторение завтра, с ошибкой вернётся через 10 минут
       const wrong = new Set(Array.isArray(body.wrong) ? body.wrong : []), now = Math.floor(Date.now() / 1000);
       const { results } = await sql(env, "SELECT item_id, box FROM cards WHERE user_id=?", who.id).all();

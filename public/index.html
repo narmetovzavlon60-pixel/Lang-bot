@@ -330,21 +330,23 @@ function levelMenu(i, l) {
   add("📚 To‘liq dars", () => run(async () => startLesson(i, await api("lesson", { level: i }))));
   add("⚡ Tezkor takrorlash", () => run(async () => show(await api("next", { level: i }))));
 }
-// урок: знакомство -> узнавание -> слово в контексте -> письмо -> предложение
-function startLesson(level, words) {
-  const blank = w => {
-    const at = w.example.toLowerCase().indexOf(w.word.toLowerCase());
-    return at < 0 ? null : w.example.slice(0, at) + "____" + w.example.slice(at + w.word.length);
-  };
+// урок: знакомство -> узнавание -> пары -> контекст -> грамматика -> письмо -> предложения
+function startLesson(level, { words, grammar }) {
+  const find = w => new RegExp("(?<![\\p{L}])" + w.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "iu");
+  const blank = w => find(w).test(w.example) ? w.example.replace(find(w), "____") : null;
+  const order = mix(words), half = Math.ceil(order.length / 2);
+  const groups = [order.slice(0, half), order.slice(half)].filter(g => g.length > 1);
   const tasks = [
     ...words.map(w => ({ kind: "card", w })),
-    ...mix(words).map(w => ({ kind: "pick", w })),
-    ...mix(words).filter(blank).map(w => ({ kind: "gap", w, text: blank(w) })),
-    ...mix(words).map(w => ({ kind: "type", w })),
+    ...order.slice(0, half).map(w => ({ kind: "pick", w })),
+    ...groups.map(list => ({ kind: "match", list })),
+    ...mix(words).filter(blank).slice(0, 5).map(w => ({ kind: "gap", w, text: blank(w) })),
+    ...(grammar ? [{ kind: "rule" }, ...grammar.q.map(q => ({ kind: "gram", q }))] : []),
+    ...order.slice(half).map(w => ({ kind: "type", w })),
     ...mix(words).filter(w => w.example.split(" ").length >= 3).slice(0, 4).map(w => ({ kind: "build", w }))];
   const wrong = new Set(), total = tasks.length;
   let n = 0;
-  const title = { card: "👀 Tanishing", pick: "🎯 To‘g‘ri so‘zni tanlang", gap: "🧩 Gapni to‘ldiring", type: "✍️ So‘zni yozing", build: "🏗 Gapni tuzing" };
+  const title = { card: "👀 Tanishing", pick: "🎯 To‘g‘ri so‘zni tanlang", match: "🔗 Juftini top", gap: "🧩 Gapni to‘ldiring", rule: "📘 Grammatika", gram: "📘 Grammatika", type: "✍️ So‘zni yozing", build: "🏗 Gapni tuzing" };
   const step = () => {
     if (n === tasks.length) return run(async () => {
       const r = await api("lesson", { level, done: true, wrong: [...wrong] });
@@ -358,32 +360,51 @@ function startLesson(level, words) {
     const advance = () => { n++; step(); };
     // ошибка: показываем ответ и даём задание ещё раз в конце
     const miss = right => {
-      wrong.add(w.id); if (!task.again) tasks.push({ ...task, again: true });
+      if (w) wrong.add(w.id); if (!task.again) tasks.push({ ...task, again: true });
       show(tr("❌ To‘g‘ri javob: ") + right); later(advance, 2000);
     };
     let done = false;
     const check = (ok, right, node) => { if (done) return; done = true; feedback(ok, node); ok ? later(advance, 500) : miss(right); };
-    const choices = (card) => mix([w, ...mix(words.filter(x => x.word !== w.word)).slice(0, 3)]).forEach(o =>
+    const choices = card => mix([w, ...mix(words.filter(x => x.word !== w.word)).slice(0, 3)]).forEach(o =>
       opt(o.word, () => { if (done) return; paint(o.word, w.word); check(o === w, w.word, card); }));
-    if (kind === "card") { show(`${w.word}\n${w.uz}${w.example ? "\n\n" + w.example : ""}`).classList.add("ok"); add("Keyingi", advance); }
+    const chips = (target, card) => {
+      const line = show("…"), box = el("div", "", "row"), parts = target.split(" "), got = [];
+      m.append(box);
+      mix(parts).forEach(p => { const b = opt(p, () => {
+        got.push(p); b.disabled = true; line.textContent = got.join(" ");
+        if (got.length === parts.length) check(clean(got.join(" ")) === clean(target), target, line);
+      }, box); b.className = "chip"; });
+    };
+    if (kind === "card") { show(`${w.word}\n${w.uz}${w.example ? "\n\n" + w.example : ""}${w.tr ? "\n" + w.tr : ""}`).classList.add("ok"); add("Keyingi", advance); }
     if (kind === "pick") choices(show(w.uz));
-    if (kind === "gap") choices(show(`${task.text}\n(${w.uz})`));
+    if (kind === "gap") choices(show(`${task.text}\n(${w.tr || w.uz})`));
+    if (kind === "rule") { show(`${grammar.title}\n\n${ruleText(grammar)}`); add("Keyingi", advance); }
+    if (kind === "gram") {
+      const [text, options] = task.q, card = show(text);
+      mix([...options]).forEach(o => opt(o, () => { if (done) return; paint(o, options[0]); check(o === options[0], options[0], card); }));
+    }
+    if (kind === "match") {
+      const grid = el("div", "", "row"); m.append(grid);
+      let first, left = task.list.length;
+      for (const side of ["word", "uz"]) {
+        const col = el("div"); col.style.flex = 1; grid.append(col);
+        mix(task.list).forEach(x => { const b = opt(x[side], () => {
+          if (!first || first.side === side) { if (first) first.b.style.outline = ""; first = { x, b, side }; b.style.outline = "3px solid #fff"; return; }
+          const ok = first.x === x; first.b.style.outline = ""; feedback(ok, b);
+          if (ok) { b.disabled = first.b.disabled = true; if (!--left) later(advance, 500); } else { wrong.add(x.id); wrong.add(first.x.id); }
+          first = null;
+        }, col); });
+      }
+    }
     if (kind === "type") {
-      show(`${w.uz}\n${w.word[0]}${" _".repeat(w.word.length - 1)}`);
+      show(`${w.uz}\n${w.word[0]}${w.word.slice(1).replace(/[^ ]/g, " _")}`);
       const input = el("input"); input.autocapitalize = "off"; input.autocomplete = "off"; m.append(input);
       const go = () => input.value.trim() && check(clean(input.value) === clean(w.word), w.word, input);
       input.onkeydown = e => { if (e.key === "Enter") go(); };
       add("Tekshirish", go);
     }
-    if (kind === "build") {
-      show(`${w.word} = ${w.uz}`);
-      const line = show("…"), box = el("div", "", "row"), parts = w.example.split(" "), got = [];
-      m.append(box);
-      mix(parts).forEach(p => { const b = opt(p, () => {
-        got.push(p); b.disabled = true; line.textContent = got.join(" ");
-        if (got.length === parts.length) check(clean(got.join(" ")) === clean(w.example), w.example, line);
-      }, box); b.className = "chip"; });
-    }
+    // есть перевод — переводим с узбекского, иначе восстанавливаем пример
+    if (kind === "build") { show(w.tr || `${w.word} = ${w.uz}`); chips(w.example); }
   };
   step();
 }
