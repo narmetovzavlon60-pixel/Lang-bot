@@ -5,14 +5,16 @@ import more from "../content/a1_more.json";
 import themes from "../content/a1_themes.json";
 import themes2 from "../content/a2_themes.json";
 import themes3 from "../content/b1_themes.json";
+import themes4 from "../content/b2_themes.json";
 import a2 from "../content/a2_core.json";
 const extra = (course, col) => ({ course, items: core.map((w, i) => ({ id: `${course}-a1-c${i}`, word: w[col], uz: w[1], status: "draft" })) });
 const pack = (course, col, rows, id, level) => ({ course, items: rows.map((w, i) => ({ id: `${course}-${id}${i}`, word: w[col], uz: w[2], level, status: "draft" })) });
 const topic = (course, col) => ({ course, items: themes.map((w, i) => ({ id: `${course}-t${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "A1", status: "draft" })) });
 const topic2 = (course, col) => ({ course, items: themes2.map((w, i) => ({ id: `${course}-u${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "A2", status: "draft" })) });
 const topic3 = (course, col) => ({ course, items: themes3.map((w, i) => ({ id: `${course}-v${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B1", status: "draft" })) });
-const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), topic("en", 1), pack("en", 0, a2, "b", "A2"), topic2("en", 1), topic3("en", 1),
-  ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), topic("ru", 2), pack("ru", 1, a2, "b", "A2"), topic2("ru", 2), topic3("ru", 2)];
+const topic4 = (course, col) => ({ course, items: themes4.map((w, i) => ({ id: `${course}-x${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B2", status: "draft" })) });
+const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), topic("en", 1), pack("en", 0, a2, "b", "A2"), topic2("en", 1), topic3("en", 1), topic4("en", 1),
+  ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), topic("ru", 2), pack("ru", 1, a2, "b", "A2"), topic2("ru", 2), topic3("ru", 2), topic4("ru", 2)];
 import reading from "../content/reading.json";
 import practice from "../content/practice.json";
 const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
@@ -249,22 +251,24 @@ export default {
     }
     if (url.pathname === "/api/practice") {
       const u = await user(env, who.id);
-      // ученик B1 получает задания B1, остальные не видят слов выше своей ступени
+      // задания по старшей ступени, на которой ученик уже отвечал (B1/B2), иначе A1–A2
       const { results: own } = await sql(env, "SELECT item_id FROM cards WHERE user_id=?", who.id).all();
-      const everything = items(env), b1 = own.some(c => everything[c.item_id]?.course === u.course && everything[c.item_id].level === "B1");
-      const pairs = shuffle(Object.values(everything).filter(i => i.course === u.course && (b1 ? i.level === "B1" : i.level !== "B1"))).slice(0, 5).map(i => [i.word, i.uz]);
+      const everything = items(env);
+      const mine = own.map(c => everything[c.item_id]).filter(i => i?.course === u.course).map(i => i.level);
+      const stage = mine.includes("B2") ? "B2" : mine.includes("B1") ? "B1" : null;
+      const pairs = shuffle(Object.values(everything).filter(i => i.course === u.course && (stage ? i.level === stage : !String(i.level).startsWith("B")))).slice(0, 5).map(i => [i.word, i.uz]);
       const list = Object.values(items(env)).filter(i => i.course === u.course);
       const test = lv => shuffle(list.filter(i => (i.level || "A1") === lv)).slice(0, 12).map(i => [i.word, i.uz]);
       const { results: bad } = await sql(env, "SELECT item_id FROM answers WHERE user_id=? AND ok=0 GROUP BY item_id ORDER BY COUNT(*) DESC LIMIT 40", who.id).all();
       const all = items(env), mistakes = bad.map(b => all[b.item_id]).filter(i => i?.course === u.course).slice(0, 8).map(i => [i.word, i.uz]);
       const { results } = await sql(env, "SELECT level, best FROM results WHERE user_id=? AND course=?", who.id, u.course).all();
-      return Response.json({ ...practice[u.course], sentences: practice[u.course][b1 ? "sentences_b1" : "sentences"], pairs, mistakes, reading: reading[u.course],
-        test: { A1: test("A1"), A2: test("A2"), B1: test("B1") }, best: Object.fromEntries(results.map(r => [r.level, r.best])) });
+      return Response.json({ ...practice[u.course], sentences: practice[u.course][stage ? "sentences_" + stage.toLowerCase() : "sentences"], pairs, mistakes, reading: reading[u.course],
+        test: { A1: test("A1"), A2: test("A2"), B1: test("B1"), B2: test("B2") }, best: Object.fromEntries(results.map(r => [r.level, r.best])) });
     }
     if (url.pathname === "/api/result") {
       const u = await user(env, who.id), score = Math.min(100, Math.max(0, Number(body.score) || 0));
       await sql(env, "INSERT INTO results VALUES(?,?,?,?) ON CONFLICT(user_id,course,level) DO UPDATE SET best=MAX(best,excluded.best)",
-        who.id, u.course, ["A2", "B1", "F"].includes(body.level) ? body.level : "A1", Math.round(score)).run();
+        who.id, u.course, ["A2", "B1", "B2", "F"].includes(body.level) ? body.level : "A1", Math.round(score)).run();
       return Response.json({ ok: true });
     }
     if (url.pathname === "/api/reward") {
