@@ -15,6 +15,7 @@ const topic3 = (course, col) => ({ course, items: themes3.map((w, i) => ({ id: `
 const topic4 = (course, col) => ({ course, items: themes4.map((w, i) => ({ id: `${course}-x${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B2", status: "draft" })) });
 const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), topic("en", 1), pack("en", 0, a2, "b", "A2"), topic2("en", 1), topic3("en", 1), topic4("en", 1),
   ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), topic("ru", 2), pack("ru", 1, a2, "b", "A2"), topic2("ru", 2), topic3("ru", 2), topic4("ru", 2)];
+import extra2 from "../content/extra.json";
 import reading from "../content/reading.json";
 import practice from "../content/practice.json";
 const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
@@ -262,13 +263,13 @@ export default {
       const { results: bad } = await sql(env, "SELECT item_id FROM answers WHERE user_id=? AND ok=0 GROUP BY item_id ORDER BY COUNT(*) DESC LIMIT 40", who.id).all();
       const all = items(env), mistakes = bad.map(b => all[b.item_id]).filter(i => i?.course === u.course).slice(0, 8).map(i => [i.word, i.uz]);
       const { results } = await sql(env, "SELECT level, best FROM results WHERE user_id=? AND course=?", who.id, u.course).all();
-      return Response.json({ ...practice[u.course], sentences: practice[u.course][stage ? "sentences_" + stage.toLowerCase() : "sentences"], pairs, mistakes, reading: reading[u.course],
+      return Response.json({ ...practice[u.course], sentences: practice[u.course][stage ? "sentences_" + stage.toLowerCase() : "sentences"], pairs, mistakes, reading: reading[u.course], ...extra2[u.course],
         test: { A1: test("A1"), A2: test("A2"), B1: test("B1"), B2: test("B2") }, best: Object.fromEntries(results.map(r => [r.level, r.best])) });
     }
     if (url.pathname === "/api/result") {
       const u = await user(env, who.id), score = Math.min(100, Math.max(0, Number(body.score) || 0));
       await sql(env, "INSERT INTO results VALUES(?,?,?,?) ON CONFLICT(user_id,course,level) DO UPDATE SET best=MAX(best,excluded.best)",
-        who.id, u.course, ["A2", "B1", "B2", "F"].includes(body.level) ? body.level : "A1", Math.round(score)).run();
+        who.id, u.course, ["A2", "B1", "B2", "F", "F2"].includes(body.level) ? body.level : "A1", Math.round(score)).run();
       return Response.json({ ok: true });
     }
     if (url.pathname === "/api/reward") {
