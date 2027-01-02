@@ -2,33 +2,38 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Langland</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#141a33;--bg2:#2a1f5c;--card:#ffffff14;--ac:#6c5cff;--fg:#fff}
-[data-t=ocean]{--bg:#04222d;--bg2:#0a5a6a;--ac:#0fb5ac}
-[data-t=candy]{--bg:#2d0f2b;--bg2:#7a2a66;--ac:#f2569a}
-[data-t=gold]{--bg:#141008;--bg2:#4d3b0c;--ac:#c99a12}
-body{margin:0;padding:14px 16px 100px;font:600 17px system-ui,sans-serif;color:var(--fg);text-align:center;min-height:100vh;background:linear-gradient(160deg,var(--bg),var(--bg2)) fixed}
-button,input{box-sizing:border-box;font:inherit;border:0;border-radius:18px;padding:15px;width:100%;margin:6px 0;color:var(--fg);background:var(--ac)}
-button{box-shadow:0 5px 0 #0006,inset 0 1px 0 #fff5;transition:transform .08s}button:active{transform:translateY(4px);box-shadow:none}button:disabled{opacity:.35}
-textarea{box-sizing:border-box;width:100%;font:inherit;color:var(--fg);padding:14px;border-radius:18px;background:var(--card);border:2px solid var(--ac)}
-input{background:var(--card);border:2px solid var(--ac)}
-.card{background:var(--card);border:1px solid #fff2;border-radius:22px;padding:18px;margin:12px 0;white-space:pre-line;box-shadow:0 10px 30px #0004}
-.big{font-size:23px}.label{white-space:pre-line}.mine{border:2px solid #ffd54a}.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.row>button{flex:1}
-.chip{width:auto;flex:0 0 auto!important;padding:10px 14px}
-.node{width:86px;height:86px;border-radius:50%;margin:14px auto;display:block;font-size:30px;padding:0}
-.bar{height:12px;background:#0005;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#34d399,#a7f36b);transition:width .4s}
-nav{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:6px;padding:6px;border-radius:24px;background:#000a}
-nav button{margin:0;padding:8px 0;font-size:12px;white-space:pre-line;line-height:1.5;background:none;box-shadow:none}
+:root{--bg:#0f1226;--bg2:#231a52;--card:#ffffff12;--line:#ffffff1f;--ac:#7c6cff;--ac2:#4f8cff;--fg:#fff;--nav:#0d0f1fee}
+[data-t=ocean]{--bg:#03202b;--bg2:#0a5566;--ac:#12b5ad;--ac2:#0d8fd1}
+[data-t=candy]{--bg:#2a0e29;--bg2:#6e2560;--ac:#f2569a;--ac2:#a855f7}
+[data-t=forest]{--bg:#0b1f14;--bg2:#1e4d2b;--ac:#2fae5f;--ac2:#0f8b6d}
+[data-t=sunset]{--bg:#2b1030;--bg2:#8a3b2a;--ac:#f2703d;--ac2:#e0447a}
+[data-t=gold]{--bg:#141008;--bg2:#4d3b0c;--ac:#c99a12;--ac2:#a86b0c}
+[data-t=day]{--bg:#eef2ff;--bg2:#dfe7ff;--card:#fff;--line:#c9d2f0;--ac:#5b54e8;--ac2:#2f74e0;--fg:#1b1f3b;--nav:#fffffff2}
+body{margin:0;padding:12px 16px 104px;font:600 17px/1.35 system-ui,sans-serif;color:var(--fg);text-align:center;min-height:100vh;background:linear-gradient(165deg,var(--bg),var(--bg2)) fixed}
+button,input{box-sizing:border-box;font:inherit;border:0;border-radius:16px;padding:14px;width:100%;margin:6px 0}
+button{color:#fff;background:linear-gradient(135deg,var(--ac),var(--ac2));box-shadow:0 4px 0 #0004,inset 0 1px 0 #fff4;transition:transform .08s}
+button:active{transform:translateY(3px);box-shadow:none;opacity:.85}button:disabled{opacity:.4}
+input,textarea{box-sizing:border-box;width:100%;font:inherit;color:var(--fg);background:var(--card);border:2px solid var(--ac);border-radius:16px;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin:12px 0;white-space:pre-line;box-shadow:0 8px 24px #0002}
+.big{font-size:22px}.label{white-space:pre-line;font-size:14px;opacity:.8;margin-bottom:6px}.mine{border:2px solid #ffc93c}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.row>button{flex:1}.chip{width:auto;flex:0 0 auto!important;padding:9px 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid>button{margin:0;min-height:76px;white-space:pre-line}
+#top{position:sticky;top:6px;z-index:2;display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:22px;background:var(--nav);border:1px solid var(--line);text-align:left}
+#top .face{font-size:34px}#top .info{flex:1}#top .bar{height:7px;margin-top:5px}#top .stats{text-align:right;font-size:14px;white-space:pre-line}
+.node{width:78px;height:78px;border-radius:50%;margin:12px auto 4px;display:block;font-size:28px;padding:0}
+.node.full{background:linear-gradient(145deg,#ffd54a,#e8930c)}.node.lock{background:var(--card)}
+.node.now{animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 12px #7c6cff44}}
+.bar{height:10px;background:#0003;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#34d399,#a7f36b);transition:width .4s}
+nav{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:4px;padding:6px;border-radius:24px;background:var(--nav);border:1px solid var(--line)}
+nav button{margin:0;padding:8px 0;font-size:12px;white-space:pre-line;line-height:1.5;background:none;box-shadow:none;color:var(--fg);opacity:.6}
+nav button.on{opacity:1;background:var(--card)}
 body.typing nav{display:none}
 body.wait:before{content:"";position:fixed;top:0;left:0;height:4px;width:40%;background:#4cd964;z-index:9;animation:load 1s infinite}
 @keyframes load{from{left:-40%}to{left:100%}}
-button:active{opacity:.7}
-.good{background:#22a55b!important}.bad{background:#d9465f!important}
-.node.full{background:linear-gradient(145deg,#ffd54a,#e8930c)}.node.lock{background:#ffffff22}
-.node.now{animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 12px #6c5cff44}}
-#top{font-size:19px;position:sticky;top:6px;z-index:2;background:#000a;padding:12px;border-radius:30px}
+.good{background:#1f9e55!important}.bad{background:#d9465f!important}
 .ok{animation:pop .4s}.no{animation:shake .4s}
-@keyframes pop{50%{transform:scale(1.05);box-shadow:0 0 35px #4cd964}}
-@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@keyframes pop{50%{transform:scale(1.04);box-shadow:0 0 30px #4cd964}}
+@keyframes shake{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
 </style></head><body>
 <div class="row"><button id="lang" class="chip"></button><button id="snd" class="chip"></button></div><div id="top" class="card"></div><div id="main"></div>
 <nav><button data-tab="home">🗺 Daraja</button><button data-tab="train">🎯 Mashq</button><button data-tab="awards">🏅 Yutuq</button><button data-tab="top">🏆 Top</button><button data-tab="shop">🛍 Do‘kon</button></nav>
@@ -52,7 +57,7 @@ const clear = () => { view++; const m = $("main"); m.replaceChildren(); return m
 const practiceData = async () => cached ||= await api("practice");
 const opt = (text, fn, box) => { const b = add(text, fn, box); b.textContent = text; return b; }; // ответы не переводим
 async function api(path, data = {}) {
-  if (/answer|reward|result|next|lesson/.test(path)) { stale = true; cached = null; }
+  if (/answer|reward|result|next|lesson|hint/.test(path)) { stale = true; cached = null; }
   const res = await fetch("/api/" + path, { method: "POST", body: JSON.stringify({ ...data, initData: app.initData }) });
   if (!res.ok) throw new Error(res.status === 401 ? "Telegram ichidan qayta oching" : res.status + ": " + await res.text());
   return res.json();
@@ -62,7 +67,7 @@ async function run(fn) {
   try { await fn(); } catch (e) { $("main").prepend(el("div", e.message, "card")); }
   busy = false; document.body.classList.remove("wait");
 }
-const D = {"Raqamli dunyo": ["Цифровой мир", "Digital world"], "Muloqot va bahs": ["Общение и спор", "Discussion"], "Martaba B2": ["Карьерный рост", "Career growth"], "Sport va sog‘lom turmush": ["Спорт и здоровье", "Sport and health"], "Safarda": ["В дороге", "On the road"], "Uy va ijara": ["Жильё и аренда", "Housing"], "Tuyg‘ular": ["Чувства", "Feelings"], "📚 To‘liq dars":["📚 Полный урок","📚 Full lesson"],"⚡ Tezkor takrorlash":["⚡ Быстрое повторение","⚡ Quick review"],"👀 Tanishing":["👀 Познакомься","👀 Meet the word"],"🎯 To‘g‘ri so‘zni tanlang":["🎯 Выбери слово","🎯 Choose the word"],"🧩 Gapni to‘ldiring":["🧩 Заполни пропуск","🧩 Fill the gap"],"✍️ So‘zni yozing":["✍️ Напиши слово","✍️ Type the word"],"🏗 Gapni tuzing":["🏗 Собери предложение","🏗 Build the sentence"],"Keyingi":["Дальше","Next"],"Dars tugadi":["Урок окончен","Lesson complete"],"so‘z o‘zlashtirildi":["слов усвоено","words learned"],"Takrorlash yakunlandi":["Повторение завершено","Review finished"], "daq": ["мин", "min"], "🕳 Matndagi bo‘shliqlar": ["🕳 Пропуски в тексте", "🕳 Fill the gaps"], "📝 Insho": ["📝 Сочинение", "📝 Essay"], "Mening kunim": ["Мой день", "My day"], "Sevimli mashg‘ulot": ["Любимое занятие", "My hobby"], "Internet: foyda va zarar": ["Интернет: польза и вред", "The internet: pros and cons"], "so‘z": ["слов", "words"], "So‘zlar takrorlanmagan": ["Слова не повторяются по кругу", "Words are varied"], "Bosh harf va tinish belgisi": ["Заглавная буква и знак в конце", "Capital letter and end mark"], "Namuna bilan solishtiring:": ["Сравни с образцом:", "Compare with the model:"], "Grammatika avtomatik tekshirilmaydi, o‘qituvchiga ko‘rsating.": ["Грамматика автоматически не проверяется, покажи учителю.", "Grammar is not checked automatically, show your teacher."], "boshlang‘ich to‘plam": ["начальный набор", "starter set"], "Ilm-fan": ["Наука", "Science"], "Iqtisodiyot": ["Экономика", "Economy"], "Ommaviy axborot": ["СМИ", "Media"], "Huquq va tartib": ["Право и порядок", "Law and order"], "Ruhiyat": ["Психология", "Psychology"], "Taraqqiyot": ["Развитие", "Development"], "Baholash": ["Оценка", "Evaluation"], "Ta’lim": ["Образование", "Education"], "Ish va martaba": ["Работа и карьера", "Work and career"], "Texnologiya": ["Технологии", "Technology"], "Atrof-muhit": ["Окружающая среда", "Environment"], "Madaniyat": ["Культура", "Culture"], "Munosabatlar": ["Отношения", "Relationships"], "Jamiyat": ["Общество", "Society"], "Fikr bildirish": ["Мнение", "Opinions"], "Yakuniy imtihon":["Итоговый экзамен","Final exam"],"📜 Sertifikat":["📜 Сертификат","📜 Certificate"],"Ilova sertifikati, rasmiy CEFR hujjati emas.":["Сертификат приложения, не официальный документ CEFR.","App certificate, not an official CEFR document."],"Sayohatda": ["Путешествие", "Travel"], "Shaharda": ["В городе", "In town"], "Tabiat hodisalari": ["Природа и погода", "Nature"], "Kasb egalari": ["Профессии", "Jobs"], "Uy-ro‘zg‘or": ["Дом и хозяйство", "Household"], "Salomatlik": ["Здоровье", "Health"], "Xarid": ["Покупки", "Shopping"], "Ravishlar": ["Наречия", "Adverbs"], "Muhim fe’llar": ["Важные глаголы", "Key verbs"], "Xarakter": ["Характер и чувства", "Character"], "Salomlashish": ["Приветствия", "Greetings"], "Olmoshlar": ["Местоимения", "Pronouns"], "Savol so‘zlari": ["Вопросительные слова", "Question words"], "Joylashuv": ["Предлоги места", "Prepositions"], "Kiyimlar": ["Одежда", "Clothes"], "Shirinlik va mevalar": ["Еда и фрукты", "Food"], "Hayvonlar": ["Животные", "Animals"], "Sinfxonada": ["В классе", "Classroom"], "Harakatlar": ["Действия", "Actions"], "Sifatlar": ["Признаки", "Describing"], "📖 O‘qish":["📖 Чтение","📖 Reading"],"✍️ Yozish":["✍️ Письмо","✍️ Writing"],"🩹 Xatolarim":["🩹 Мои ошибки","🩹 My mistakes"],"📝 Test":["📝 Тест","📝 Test"],"Xatolar yo‘q 👍":["Ошибок нет 👍","No mistakes 👍"],"O‘tish balli: 80%":["Проходной балл: 80%","Pass mark: 80%"],"Yana bir marta urinib ko‘ring 💪":["Попробуй ещё раз 💪","Try again 💪"], "🎯 Mashqlar": ["🎯 Упражнения", "🎯 Practice"], "🧩 Gap tuzish": ["🧩 Собери предложение", "🧩 Build a sentence"], "📘 Grammatika": ["📘 Грамматика", "📘 Grammar"], "🔗 Juftini top": ["🔗 Найди пару", "🔗 Match pairs"], "Davom etish": ["Продолжить", "Continue"], "Tekshirish": ["Проверить", "Check"], "Mashqni boshlash": ["Начать", "Start"], "📘 Mavzuni tanlang": ["📘 Выбери тему", "📘 Choose a topic"], "🏅 Yutuqlar": ["🏅 Достижения", "🏅 Awards"], "🏆 Reyting": ["🏆 Рейтинг", "🏆 Leaderboard"], "Hafta": ["Неделя", "Week"], "Umumiy": ["За всё время", "All time"], "✅ To‘g‘ri!": ["✅ Верно!", "✅ Correct!"], "❌ To‘g‘ri javob: ": ["❌ Правильный ответ: ", "❌ Correct answer: "], "daraja": ["уровень", "level"], "🎉 Barakalla! +15 XP, +3 🪙": ["🎉 Молодец! +15 XP, +3 🪙", "🎉 Well done! +15 XP, +3 🪙"], "🎉 Barakalla! Bugungi mukofot limiti tugadi.": ["🎉 Молодец! Лимит наград на сегодня исчерпан.", "🎉 Well done! Today’s reward limit is reached."], "o‘zbekcha qanday?": ["как по-узбекски?", "what is it in Uzbek?"], "so‘zni yozing ✍️": ["напиши слово ✍️", "type the word ✍️"], "qaysi biri?": ["какое слово?", "which one?"], "🌙 Tun": ["🌙 Ночь", "🌙 Night"], "🌊 Okean": ["🌊 Океан", "🌊 Ocean"], "🍬 Shirinlik": ["🍬 Сладость", "🍬 Candy"], "👑 Oltin": ["👑 Золото", "👑 Gold"], "⚡ 2x XP va tanga (15 daq)": ["⚡ 2x XP и монеты (15 мин)", "⚡ 2x XP and coins (15 min)"], "🧊 Seriyani saqlash": ["🧊 Заморозка серии", "🧊 Streak freeze"], "🌱 10 ta so‘z": ["🌱 10 слов", "🌱 10 words"], "📚 50 ta so‘z": ["📚 50 слов", "📚 50 words"], "🧠 150 ta so‘z": ["🧠 150 слов", "🧠 150 words"], "⭐ 100 XP": ["⭐ 100 XP", "⭐ 100 XP"], "🌟 1000 XP": ["🌟 1000 XP", "🌟 1000 XP"], "🔥 3 kun ketma-ket": ["🔥 3 дня подряд", "🔥 3-day streak"], "🚒 7 kun ketma-ket": ["🚒 7 дней подряд", "🚒 7-day streak"], "🎯 10 ta mashq": ["🎯 10 упражнений", "🎯 10 exercises"], "🎨 Yangi mavzu": ["🎨 Новая тема", "🎨 New theme"], "🗺 Daraja": ["🗺 Уровни", "🗺 Levels"], "🎯 Mashq": ["🎯 Практика", "🎯 Train"], "🏅 Yutuq": ["🏅 Награды", "🏅 Awards"], "🏆 Top": ["🏆 Топ", "🏆 Top"], "🛍 Do‘kon": ["🛍 Магазин", "🛍 Shop"], "🏁 Blok tugadi": ["🏁 Блок пройден", "🏁 Block finished"], "5 daqiqa dam oling.": ["Отдохни 5 минут.", "Rest for 5 minutes."], "Bugun yetarlicha shug‘ullandingiz 👏": ["Сегодня ты хорошо позанимался 👏", "Great work for today 👏"], "Hozircha takrorlanadigan so‘z yo‘q. Keyinroq keling!": ["Пока нечего повторять. Зайди позже!", "Nothing to review yet. Come back later!"], "Hali hech kim yo‘q": ["Пока никого нет", "Nobody yet"]};
+const D = {"Kunlik maqsad": ["Цель дня", "Daily goal"], "✅ Mukofot olindi": ["✅ Награда получена", "✅ Reward claimed"], "Yutuqlar": ["Достижения", "Awards"], "so‘z o‘rganildi": ["слов выучено", "words learned"], "kun ketma-ket": ["дней подряд", "day streak"], "daraja tugatildi": ["уровней пройдено", "levels completed"], "mashq": ["упражнений", "exercises"], "imtihon topshirildi": ["экзаменов сдано", "exams passed"], "to‘g‘ri javob": ["верных ответов", "correct answers"], "XP": ["XP", "XP"], "Do‘kon": ["Магазин", "Shop"], "🌲 O‘rmon": ["🌲 Лес", "🌲 Forest"], "🌇 Shafaq": ["🌇 Закат", "🌇 Sunset"], "☀️ Kunduz": ["☀️ Светлая", "☀️ Light"], "💡 3 ta yordam": ["💡 3 подсказки", "💡 3 hints"], "Tanlash": ["Выбрать", "Use"], "🎒 Yordamchilar": ["🎒 Помощники", "🎒 Boosters"], "🙂 Avatarlar": ["🙂 Аватары", "🙂 Avatars"], "🎨 Mavzular": ["🎨 Темы", "🎨 Themes"], "Yordam": ["Подсказка", "Hint"], "Raqamli dunyo": ["Цифровой мир", "Digital world"], "Muloqot va bahs": ["Общение и спор", "Discussion"], "Martaba B2": ["Карьерный рост", "Career growth"], "Sport va sog‘lom turmush": ["Спорт и здоровье", "Sport and health"], "Safarda": ["В дороге", "On the road"], "Uy va ijara": ["Жильё и аренда", "Housing"], "Tuyg‘ular": ["Чувства", "Feelings"], "📚 To‘liq dars":["📚 Полный урок","📚 Full lesson"],"⚡ Tezkor takrorlash":["⚡ Быстрое повторение","⚡ Quick review"],"👀 Tanishing":["👀 Познакомься","👀 Meet the word"],"🎯 To‘g‘ri so‘zni tanlang":["🎯 Выбери слово","🎯 Choose the word"],"🧩 Gapni to‘ldiring":["🧩 Заполни пропуск","🧩 Fill the gap"],"✍️ So‘zni yozing":["✍️ Напиши слово","✍️ Type the word"],"🏗 Gapni tuzing":["🏗 Собери предложение","🏗 Build the sentence"],"Keyingi":["Дальше","Next"],"Dars tugadi":["Урок окончен","Lesson complete"],"so‘z o‘zlashtirildi":["слов усвоено","words learned"],"Takrorlash yakunlandi":["Повторение завершено","Review finished"], "daq": ["мин", "min"], "🕳 Matndagi bo‘shliqlar": ["🕳 Пропуски в тексте", "🕳 Fill the gaps"], "📝 Insho": ["📝 Сочинение", "📝 Essay"], "Mening kunim": ["Мой день", "My day"], "Sevimli mashg‘ulot": ["Любимое занятие", "My hobby"], "Internet: foyda va zarar": ["Интернет: польза и вред", "The internet: pros and cons"], "so‘z": ["слов", "words"], "So‘zlar takrorlanmagan": ["Слова не повторяются по кругу", "Words are varied"], "Bosh harf va tinish belgisi": ["Заглавная буква и знак в конце", "Capital letter and end mark"], "Namuna bilan solishtiring:": ["Сравни с образцом:", "Compare with the model:"], "Grammatika avtomatik tekshirilmaydi, o‘qituvchiga ko‘rsating.": ["Грамматика автоматически не проверяется, покажи учителю.", "Grammar is not checked automatically, show your teacher."], "boshlang‘ich to‘plam": ["начальный набор", "starter set"], "Ilm-fan": ["Наука", "Science"], "Iqtisodiyot": ["Экономика", "Economy"], "Ommaviy axborot": ["СМИ", "Media"], "Huquq va tartib": ["Право и порядок", "Law and order"], "Ruhiyat": ["Психология", "Psychology"], "Taraqqiyot": ["Развитие", "Development"], "Baholash": ["Оценка", "Evaluation"], "Ta’lim": ["Образование", "Education"], "Ish va martaba": ["Работа и карьера", "Work and career"], "Texnologiya": ["Технологии", "Technology"], "Atrof-muhit": ["Окружающая среда", "Environment"], "Madaniyat": ["Культура", "Culture"], "Munosabatlar": ["Отношения", "Relationships"], "Jamiyat": ["Общество", "Society"], "Fikr bildirish": ["Мнение", "Opinions"], "Yakuniy imtihon":["Итоговый экзамен","Final exam"],"📜 Sertifikat":["📜 Сертификат","📜 Certificate"],"Ilova sertifikati, rasmiy CEFR hujjati emas.":["Сертификат приложения, не официальный документ CEFR.","App certificate, not an official CEFR document."],"Sayohatda": ["Путешествие", "Travel"], "Shaharda": ["В городе", "In town"], "Tabiat hodisalari": ["Природа и погода", "Nature"], "Kasb egalari": ["Профессии", "Jobs"], "Uy-ro‘zg‘or": ["Дом и хозяйство", "Household"], "Salomatlik": ["Здоровье", "Health"], "Xarid": ["Покупки", "Shopping"], "Ravishlar": ["Наречия", "Adverbs"], "Muhim fe’llar": ["Важные глаголы", "Key verbs"], "Xarakter": ["Характер и чувства", "Character"], "Salomlashish": ["Приветствия", "Greetings"], "Olmoshlar": ["Местоимения", "Pronouns"], "Savol so‘zlari": ["Вопросительные слова", "Question words"], "Joylashuv": ["Предлоги места", "Prepositions"], "Kiyimlar": ["Одежда", "Clothes"], "Shirinlik va mevalar": ["Еда и фрукты", "Food"], "Hayvonlar": ["Животные", "Animals"], "Sinfxonada": ["В классе", "Classroom"], "Harakatlar": ["Действия", "Actions"], "Sifatlar": ["Признаки", "Describing"], "📖 O‘qish":["📖 Чтение","📖 Reading"],"✍️ Yozish":["✍️ Письмо","✍️ Writing"],"🩹 Xatolarim":["🩹 Мои ошибки","🩹 My mistakes"],"📝 Test":["📝 Тест","📝 Test"],"Xatolar yo‘q 👍":["Ошибок нет 👍","No mistakes 👍"],"O‘tish balli: 80%":["Проходной балл: 80%","Pass mark: 80%"],"Yana bir marta urinib ko‘ring 💪":["Попробуй ещё раз 💪","Try again 💪"], "🎯 Mashqlar": ["🎯 Упражнения", "🎯 Practice"], "🧩 Gap tuzish": ["🧩 Собери предложение", "🧩 Build a sentence"], "📘 Grammatika": ["📘 Грамматика", "📘 Grammar"], "🔗 Juftini top": ["🔗 Найди пару", "🔗 Match pairs"], "Davom etish": ["Продолжить", "Continue"], "Tekshirish": ["Проверить", "Check"], "Mashqni boshlash": ["Начать", "Start"], "📘 Mavzuni tanlang": ["📘 Выбери тему", "📘 Choose a topic"], "🏅 Yutuqlar": ["🏅 Достижения", "🏅 Awards"], "🏆 Reyting": ["🏆 Рейтинг", "🏆 Leaderboard"], "Hafta": ["Неделя", "Week"], "Umumiy": ["За всё время", "All time"], "✅ To‘g‘ri!": ["✅ Верно!", "✅ Correct!"], "❌ To‘g‘ri javob: ": ["❌ Правильный ответ: ", "❌ Correct answer: "], "daraja": ["уровень", "level"], "🎉 Barakalla! +15 XP, +3 🪙": ["🎉 Молодец! +15 XP, +3 🪙", "🎉 Well done! +15 XP, +3 🪙"], "🎉 Barakalla! Bugungi mukofot limiti tugadi.": ["🎉 Молодец! Лимит наград на сегодня исчерпан.", "🎉 Well done! Today’s reward limit is reached."], "o‘zbekcha qanday?": ["как по-узбекски?", "what is it in Uzbek?"], "so‘zni yozing ✍️": ["напиши слово ✍️", "type the word ✍️"], "qaysi biri?": ["какое слово?", "which one?"], "🌙 Tun": ["🌙 Ночь", "🌙 Night"], "🌊 Okean": ["🌊 Океан", "🌊 Ocean"], "🍬 Shirinlik": ["🍬 Сладость", "🍬 Candy"], "👑 Oltin": ["👑 Золото", "👑 Gold"], "⚡ 2x XP va tanga (15 daq)": ["⚡ 2x XP и монеты (15 мин)", "⚡ 2x XP and coins (15 min)"], "🧊 Seriyani saqlash": ["🧊 Заморозка серии", "🧊 Streak freeze"], "🌱 10 ta so‘z": ["🌱 10 слов", "🌱 10 words"], "📚 50 ta so‘z": ["📚 50 слов", "📚 50 words"], "🧠 150 ta so‘z": ["🧠 150 слов", "🧠 150 words"], "⭐ 100 XP": ["⭐ 100 XP", "⭐ 100 XP"], "🌟 1000 XP": ["🌟 1000 XP", "🌟 1000 XP"], "🔥 3 kun ketma-ket": ["🔥 3 дня подряд", "🔥 3-day streak"], "🚒 7 kun ketma-ket": ["🚒 7 дней подряд", "🚒 7-day streak"], "🎯 10 ta mashq": ["🎯 10 упражнений", "🎯 10 exercises"], "🎨 Yangi mavzu": ["🎨 Новая тема", "🎨 New theme"], "🗺 Daraja": ["🗺 Уровни", "🗺 Levels"], "🎯 Mashq": ["🎯 Практика", "🎯 Train"], "🏅 Yutuq": ["🏅 Награды", "🏅 Awards"], "🏆 Top": ["🏆 Топ", "🏆 Top"], "🛍 Do‘kon": ["🛍 Магазин", "🛍 Shop"], "🏁 Blok tugadi": ["🏁 Блок пройден", "🏁 Block finished"], "5 daqiqa dam oling.": ["Отдохни 5 минут.", "Rest for 5 minutes."], "Bugun yetarlicha shug‘ullandingiz 👏": ["Сегодня ты хорошо позанимался 👏", "Great work for today 👏"], "Hozircha takrorlanadigan so‘z yo‘q. Keyinroq keling!": ["Пока нечего повторять. Зайди позже!", "Nothing to review yet. Come back later!"], "Hali hech kim yo‘q": ["Пока никого нет", "Nobody yet"]};
 const LANGS = ["uz", "ru", "en"];
 let L = Math.max(0, LANGS.indexOf(localStorage.getItem("lang") || app.initDataUnsafe?.user?.language_code));
 const tr = s => (L && D[s]?.[L - 1]) || s;
@@ -88,13 +93,27 @@ async function load(data) {
 }
 async function paintPage() {
   document.documentElement.dataset.t = me.theme;
-  $("top").textContent = `⭐ ${me.xp}   🔥 ${me.streak}   🪙 ${me.coins}   🧊 ${me.freeze}` + (me.boost ? `   ⚡x2 ${Math.ceil(me.boost / 60)} ${tr("daq")}` : "");
+  header();
   $("snd").textContent = sound ? "🔊" : "🔇";
   chrome();
   await ({ home, shop, train, awards, top: rating })[tab]();
 }
+function header() {
+  const rank = Math.floor(Math.sqrt(me.xp / 50)) + 1, from = 50 * (rank - 1) ** 2, to = 50 * rank ** 2;
+  const info = el("div", "", "info"), stats = el("div", "", "stats");
+  info.append(el("div", `${app.initDataUnsafe?.user?.first_name || "Langland"} · Lv ${rank}`), bar((me.xp - from) / (to - from)));
+  stats.textContent = `🔥 ${me.streak}  🪙 ${me.coins}\n⭐ ${me.xp}  🧊 ${me.freeze}  💡 ${me.hints}${me.boost ? `\n⚡x2 ${Math.ceil(me.boost / 60)} ${tr("daq")}` : ""}`;
+  $("top").replaceChildren(el("div", me.avatar, "face"), info, stats);
+  document.querySelectorAll("[data-tab]").forEach(b => b.className = b.dataset.tab === tab ? "on" : "");
+}
 function home() {
-  const m = clear();
+  const m = clear(), d = me.daily;
+  const goal = el("div", `🎯 ${tr("Kunlik maqsad")}: ${d.value}/${d.goal}`, "card");
+  goal.append(bar(d.value / d.goal)); m.append(goal);
+  if (d.claimed) goal.append(el("div", "✅ Mukofot olindi"));
+  else if (d.value >= d.goal) add(`🎁 +${d.pay} 🪙`, () => run(async () => { await load({ claim: "daily" }); beep(523, 784, 1047); }), goal);
+  const next = me.levels.findIndex(l => l.done < l.total);
+  if (next >= 0) add(`▶️ ${tr("Davom etish")}: ${me.levels[next].level} · ${tr("daraja")} ${next + 1}`, () => levelMenu(next, me.levels[next]));
   const row = el("div", "", "row"); m.append(row);
   for (const [c, t] of [["en", "🇬🇧 English"], ["ru", "🇷🇺 Русский"]])
     add((me.course === c ? "✓ " : "") + t, () => run(() => load({ course: c })), row);
@@ -403,29 +422,53 @@ function startLesson(level, { words, grammar }) {
       input.onkeydown = e => { if (e.key === "Enter") go(); };
       add("Tekshirish", go); input.focus();
     }
+    if (kind === "pick" || kind === "gap" || kind === "gram") {
+      const right = kind === "gram" ? task.q[1][0] : w.word;
+      hint(() => [...m.querySelectorAll("button")].filter(b => b.textContent !== right && !b.textContent.startsWith("💡")).slice(0, 2).forEach(b => b.disabled = true));
+    }
+    if (kind === "type") hint(() => { const i = m.querySelector("input"); i.value = w.word.slice(0, Math.ceil(w.word.length / 3)); i.focus(); });
     // есть перевод — переводим с узбекского, иначе восстанавливаем пример
     if (kind === "build") { show(w.tr || `${w.word} = ${w.uz}`); chips(w.example); }
   };
   step();
 }
 function awards() {
-  screen("🏅 Yutuqlar");
-  [["🌱 10 ta so‘z", me.learned, 10], ["📚 50 ta so‘z", me.learned, 50], ["🧠 150 ta so‘z", me.learned, 150],
-   ["⭐ 100 XP", me.xp, 100], ["🌟 1000 XP", me.xp, 1000], ["🔥 3 kun ketma-ket", me.streak, 3], ["🚒 7 kun ketma-ket", me.streak, 7],
-   ["🎯 10 ta mashq", me.practice, 10], ["🎨 Yangi mavzu", me.owned.split(",").length - 1, 1]].forEach(([name, v, goal]) => {
-    const c = el("div", `${v >= goal ? "✅" : "🔒"} ${tr(name)} · ${Math.min(v, goal)}/${goal}`, "card");
-    c.append(bar(Math.min(v / goal, 1))); $("main").append(c);
+  const names = { learned: "so‘z o‘rganildi", xp: "XP", streak: "kun ketma-ket", levels: "daraja tugatildi", practice: "mashq", exams: "imtihon topshirildi", correct: "to‘g‘ri javob" };
+  const icons = { learned: "📚", xp: "⭐", streak: "🔥", levels: "🏆", practice: "🎯", exams: "🎓", correct: "✅" };
+  const m = screen(`🏅 ${tr("Yutuqlar")}  ${me.ach.filter(a => a.value >= a.goal).length}/${me.ach.length}`);
+  // сначала то, за что можно забрать награду, потом ближайшие цели
+  const order = a => a.claimed ? 2 : a.value >= a.goal ? 0 : 1 - a.value / a.goal / 2;
+  [...me.ach].sort((a, b) => order(a) - order(b)).forEach(a => {
+    const c = el("div", `${icons[a.m]} ${a.goal} ${tr(names[a.m])}\n${a.value}/${a.goal} · 🪙 ${a.pay}${a.claimed ? " ✅" : ""}`, "card" + (a.claimed ? " mine" : ""));
+    c.append(bar(a.value / a.goal)); m.append(c);
+    if (!a.claimed && a.value >= a.goal) add(`🎁 +${a.pay} 🪙`, () => run(async () => { await load({ claim: a.key }); beep(523, 784, 1047); }), c);
   });
 }
 function shop() {
-  const m = clear();
-  const names = { night: "🌙 Tun", ocean: "🌊 Okean", candy: "🍬 Shirinlik", gold: "👑 Oltin", boost: "⚡ 2x XP va tanga (15 daq)", freeze: "🧊 Seriyani saqlash" };
-  const owned = me.owned.split(",");
-  for (const [k, price] of Object.entries(me.prices)) {
-    const have = owned.includes(k);
-    const b = add(tr(names[k]) + (have ? me.theme === k ? " ✓" : "" : ` — 🪙 ${price}`), () => run(async () => { await load({ buy: k }); beep(523, 784); }));
-    b.disabled = !have && me.coins < price;
-  }
+  const m = screen(`🛍 ${tr("Do‘kon")}  ·  🪙 ${me.coins}`);
+  const themes = { night: "🌙 Tun", ocean: "🌊 Okean", candy: "🍬 Shirinlik", forest: "🌲 O‘rmon", sunset: "🌇 Shafaq", day: "☀️ Kunduz", gold: "👑 Oltin" };
+  const boosts = { boost: "⚡ 2x XP va tanga (15 daq)", freeze: "🧊 Seriyani saqlash", hints: "💡 3 ta yordam" };
+  const group = (title, entries) => {
+    m.append(el("div", title, "label"));
+    const grid = el("div", "", "grid"); m.append(grid);
+    entries.forEach(([key, text, owned, active]) => {
+      const price = me.prices[key];
+      const b = add(`${text}\n${active ? "✓" : owned ? tr("Tanlash") : `🪙 ${price}`}`, () => run(async () => { await load({ buy: key }); beep(523, 784); }), grid);
+      b.disabled = !owned && me.coins < price;
+      if (active) b.className = "good";
+    });
+  };
+  group("🎒 Yordamchilar", Object.entries(boosts).map(([k, t]) => [k, tr(t), false, false]));
+  group("🙂 Avatarlar", Object.keys(me.prices).filter(k => /\p{Extended_Pictographic}/u.test(k)).map(k => [k, k, me.avatars.split(",").includes(k), me.avatar === k]));
+  group("🎨 Mavzular", Object.entries(themes).map(([k, t]) => [k, tr(t), me.owned.split(",").includes(k), me.theme === k]));
+}
+// подсказка в уроке: убирает два неверных варианта или открывает начало слова
+function hint(apply) {
+  if (!me.hints) return;
+  const b = add(`💡 ${tr("Yordam")} (${me.hints})`, () => run(async () => {
+    b.disabled = true;
+    if ((await api("hint")).ok) { me.hints--; header(); apply(); }
+  }));
 }
 function paint(chosen, right) {
   $("main").querySelectorAll("button").forEach(b => {

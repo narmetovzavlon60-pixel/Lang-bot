@@ -20,10 +20,18 @@ import a1ex from "../content/a1_examples.json";
 import a2ex from "../content/a2_examples.json";
 import reading from "../content/reading.json";
 import practice from "../content/practice.json";
-const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
+const AVATARS = { "🙂": 0, "🐱": 20, "🦊": 30, "🐼": 30, "🦁": 50, "🦉": 50, "🚀": 80, "👑": 200 };
+const PRICES = { night: 0, ocean: 30, candy: 60, forest: 80, sunset: 100, day: 100, gold: 150, boost: 40, freeze: 50, hints: 30, ...AVATARS };
+// [показатель, цель, награда монетами]
+const ACH = [["learned",10,10],["learned",50,20],["learned",150,40],["learned",300,80],["learned",600,150],
+  ["xp",100,5],["xp",1000,30],["xp",5000,100],["streak",3,15],["streak",7,40],["streak",30,200],
+  ["levels",1,10],["levels",10,50],["levels",30,150],["practice",10,15],["practice",50,60],["exams",1,30],["exams",4,120],["correct",100,20],["correct",1000,100]];
+const GOAL = 20, GOAL_PAY = 15; // дневная цель: верные ответы -> монеты
 
 const DAYS = [0, 1, 3, 7, 14, 30, 60, 120], BLOCK = 25, NEW = 10, BACKLOG = 40;
 const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS extras(user_id INTEGER PRIMARY KEY, avatar TEXT DEFAULT '🙂', avatars TEXT DEFAULT '🙂', hints INTEGER DEFAULT 3)`,
+  `CREATE TABLE IF NOT EXISTS claims(user_id INTEGER, key TEXT, PRIMARY KEY(user_id,key))`,
   `CREATE TABLE IF NOT EXISTS results(user_id INTEGER, course TEXT, level TEXT, best INTEGER, PRIMARY KEY(user_id,course,level))`,
   `CREATE TABLE IF NOT EXISTS players(user_id INTEGER PRIMARY KEY, name TEXT)`,
   `CREATE TABLE IF NOT EXISTS practice(user_id INTEGER, day TEXT, n INTEGER, PRIMARY KEY(user_id,day))`,
@@ -161,10 +169,30 @@ async function wallet(env, id) {
   return get();
 }
 
-async function profile(env, id, buy) {
+async function extras(env, id) {
+  const get = () => sql(env, "SELECT * FROM extras WHERE user_id=?", id).first();
+  const x = await get();
+  if (x) return x;
+  await sql(env, "INSERT OR IGNORE INTO extras(user_id) VALUES(?)", id).run();
+  return get();
+}
+
+async function profile(env, id, buy, claim) {
   const u = await user(env, id), now = Math.floor(Date.now() / 1000);
   let w = await wallet(env, id);
-  if (Object.hasOwn(PRICES, buy || "")) {
+  let x = await extras(env, id);
+  const avatar = Object.hasOwn(AVATARS, buy || "");
+  if (avatar || buy === "hints") {
+    if (avatar && x.avatars.split(",").includes(buy)) await sql(env, "UPDATE extras SET avatar=? WHERE user_id=?", buy, id).run();
+    else if (w.coins >= PRICES[buy]) {
+      // сначала атомарное списание, товар выдаём только если оно прошло
+      const paid = await sql(env, "UPDATE wallet SET coins=coins-? WHERE user_id=? AND coins>=?", PRICES[buy], id, PRICES[buy]).run();
+      if (paid.meta.changes) await (avatar
+        ? sql(env, "UPDATE extras SET avatar=?1, avatars=avatars||','||?1 WHERE user_id=?2", buy, id)
+        : sql(env, "UPDATE extras SET hints=hints+3 WHERE user_id=?", id)).run();
+    }
+    x = await extras(env, id); w = await wallet(env, id);
+  } else if (Object.hasOwn(PRICES, buy || "")) {
     const owned = w.owned.split(","), isTheme = !["boost", "freeze"].includes(buy), price = PRICES[buy];
     if (isTheme && owned.includes(buy)) await sql(env, "UPDATE wallet SET theme=? WHERE user_id=?", buy, id).run();
     else {
@@ -176,16 +204,33 @@ async function profile(env, id, buy) {
     w = await wallet(env, id);
   }
   const all = items(env);
-  const [{ results }, pr] = await Promise.all([
-    sql(env, "SELECT item_id FROM cards WHERE user_id=? AND box>0", id).all(),
-    sql(env, "SELECT COALESCE(SUM(n),0) n FROM practice WHERE user_id=?", id).first()]);
+  const midnight = Date.parse(day() + "T00:00:00+05:00") / 1000;
+  const [cards, practiced, counts, passed, taken] = await env.DB.batch([
+    sql(env, "SELECT item_id FROM cards WHERE user_id=? AND box>0", id),
+    sql(env, "SELECT COALESCE(SUM(n),0) n FROM practice WHERE user_id=?", id),
+    sql(env, "SELECT COUNT(*) total, COALESCE(SUM(ts>=?),0) today FROM answers WHERE user_id=? AND ok=1", midnight, id),
+    sql(env, "SELECT COUNT(*) n FROM results WHERE user_id=? AND best>=80", id),
+    sql(env, "SELECT key FROM claims WHERE user_id=?", id)]);
+  const results = cards.results, pr = practiced.results[0];
   // серия сгорает, если пропущен день (заморозка спасает один)
   const alive = u.streak_day >= day(-1) || (u.streak_day === day(-2) && w.freeze > 0);
   const done = new Set(results.map(c => c.item_id)), levels = [];
   for (const part of levelKeys(all, u.course)) {
     levels.push({ done: part.filter(k => done.has(k)).length, total: part.length, level: all[part[0]].level || "A1", theme: all[part[0]].theme || "" });
   }
-  return { ...w, learned: done.size, practice: pr.n, xp: u.xp, streak: alive ? u.streak : 0, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
+  const count = counts.results[0], exams = passed.results[0], claimed = taken;
+  const got = new Set(claimed.results.map(r => r.key));
+  const value = { learned: done.size, xp: u.xp, streak: alive ? u.streak : 0, practice: pr.n, exams: exams.n, correct: count.total,
+    levels: levels.filter(l => l.done === l.total).length };
+  const ach = ACH.map(([m, goal, pay]) => ({ key: m + goal, m, goal, pay, value: Math.min(value[m], goal), claimed: got.has(m + goal) }));
+  const daily = { goal: GOAL, pay: GOAL_PAY, value: Math.min(count.today, GOAL), claimed: got.has("day:" + day()) };
+  const item = claim === "daily" ? { key: "day:" + day(), pay: GOAL_PAY, value: daily.value, goal: GOAL, claimed: daily.claimed } : ach.find(a => a.key === claim);
+  if (item && !item.claimed && item.value >= item.goal) {
+    // первичный ключ не даст получить награду дважды
+    const r = await sql(env, "INSERT OR IGNORE INTO claims VALUES(?,?)", id, item.key).run();
+    if (r.meta.changes) { await sql(env, "UPDATE wallet SET coins=coins+? WHERE user_id=?", item.pay, id).run(); return profile(env, id); }
+  }
+  return { ...w, avatar: x.avatar, avatars: x.avatars, hints: x.hints, ach, daily, learned: done.size, practice: pr.n, xp: u.xp, streak: alive ? u.streak : 0, course: u.course, levels, prices: PRICES, boost: Math.max(0, w.boost_until - now) };
 }
 
 const setCourse = async (env, id, c) => {
@@ -267,19 +312,25 @@ export default {
     await ready;
     const body = await req.json(), who = await verify(body.initData || "", env.BOT_TOKEN);
     if (!who) return new Response("auth", { status: 401 });
+    if (url.pathname === "/api/hint") {
+      await extras(env, who.id);
+      const r = await sql(env, "UPDATE extras SET hints=hints-1 WHERE user_id=? AND hints>0", who.id).run();
+      return Response.json({ ok: r.meta.changes > 0 });
+    }
     if (url.pathname === "/api/top") {
       await sql(env, "INSERT OR REPLACE INTO players VALUES(?,?)", who.id, String(who.first_name || "?").slice(0, 16)).run();
       const d = new Date(day() + "T00:00:00+05:00"), monday = d.getTime() / 1000 - ((new Date(day()).getUTCDay() + 6) % 7) * 86400;
       const query = body.all
         ? sql(env, "SELECT p.user_id id, p.name, u.xp FROM players p JOIN users u ON u.id=p.user_id ORDER BY u.xp DESC")
         : sql(env, "SELECT p.user_id id, p.name, SUM(CASE a.ok WHEN 1 THEN 10 ELSE 2 END) xp FROM answers a JOIN players p ON p.user_id=a.user_id WHERE a.ts>=? GROUP BY p.user_id ORDER BY xp DESC", monday);
-      const rows = (await query.all()).results.map((r, i) => ({ rank: i + 1, name: r.name, xp: r.xp, me: r.id === who.id }));
+      const faces = Object.fromEntries((await sql(env, "SELECT user_id, avatar FROM extras").all()).results.map(e => [e.user_id, e.avatar]));
+      const rows = (await query.all()).results.map((r, i) => ({ rank: i + 1, name: `${faces[r.id] || "🙂"} ${r.name}`, xp: r.xp, me: r.id === who.id }));
       return Response.json(rows.filter(r => r.rank <= 20 || r.me));
     }
     if (url.pathname === "/api/state") {
       await env.DB.prepare("INSERT OR REPLACE INTO players VALUES(?,?)").bind(who.id, String(who.first_name || "?").slice(0, 16)).run();
       if (body.course) await setCourse(env, who.id, body.course);
-      return Response.json(await profile(env, who.id, body.buy));
+      return Response.json(await profile(env, who.id, body.buy, body.claim));
     }
     if (url.pathname === "/api/practice") {
       const u = await user(env, who.id);
