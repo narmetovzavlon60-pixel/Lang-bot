@@ -11,7 +11,7 @@ const extra = (course, col) => ({ course, items: core.map((w, i) => ({ id: `${co
 const pack = (course, col, rows, id, level) => ({ course, items: rows.map((w, i) => ({ id: `${course}-${id}${i}`, word: w[col], uz: w[2], level, status: "draft" })) });
 const topic = (course, col) => ({ course, items: themes.map((w, i) => ({ id: `${course}-t${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], tr: w[6] || "", level: "A1", status: "draft" })) });
 const topic2 = (course, col) => ({ course, items: themes2.map((w, i) => ({ id: `${course}-u${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], tr: (course === "en" && w[7]) || w[6] || "", level: "A2", status: "draft" })) });
-const topic3 = (course, col) => ({ course, items: themes3.map((w, i) => ({ id: `${course}-v${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B1", status: "draft" })) });
+const topic3 = (course, col) => ({ course, items: themes3.map((w, i) => ({ id: `${course}-v${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], tr: w[6] || "", level: "B1", status: "draft" })) });
 const topic4 = (course, col) => ({ course, items: themes4.map((w, i) => ({ id: `${course}-x${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B2", status: "draft" })) });
 const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), topic("en", 1), pack("en", 0, a2, "b", "A2"), topic2("en", 1), topic3("en", 1), topic4("en", 1),
   ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), topic("ru", 2), pack("ru", 1, a2, "b", "A2"), topic2("ru", 2), topic3("ru", 2), topic4("ru", 2)];
