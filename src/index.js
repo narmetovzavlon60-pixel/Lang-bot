@@ -65,7 +65,10 @@ async function user(env, id) {
 }
 
 // уровень = до 10 слов одной темы и одной ступени
+const levelCache = new WeakMap(); // уровни считаем один раз, а не на каждый запрос
 function levelKeys(all, course) {
+  const memo = levelCache.get(all) || levelCache.set(all, {}).get(all);
+  if (memo[course]) return memo[course];
   const group = k => (all[k].level || "A1") + (all[k].theme || ""), parts = [];
   for (const k of Object.keys(all).filter(k => all[k].course === course)) {
     const last = parts.at(-1);
@@ -74,7 +77,7 @@ function levelKeys(all, course) {
   // хвост из 1–3 слов присоединяем к предыдущему уровню той же темы
   for (let i = parts.length - 1; i > 0; i--)
     if (parts[i].length < 4 && group(parts[i][0]) === group(parts[i - 1][0])) parts[i - 1].push(...parts.splice(i, 1)[0]);
-  return parts;
+  return (memo[course] = parts);
 }
 
 async function next(env, id, block, level, known) {
