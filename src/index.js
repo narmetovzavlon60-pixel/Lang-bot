@@ -10,13 +10,14 @@ import a2 from "../content/a2_core.json";
 const extra = (course, col) => ({ course, items: core.map((w, i) => ({ id: `${course}-a1-c${i}`, word: w[col], uz: w[1], status: "draft" })) });
 const pack = (course, col, rows, id, level) => ({ course, items: rows.map((w, i) => ({ id: `${course}-${id}${i}`, word: w[col], uz: w[2], level, status: "draft" })) });
 const topic = (course, col) => ({ course, items: themes.map((w, i) => ({ id: `${course}-t${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], tr: w[6] || "", level: "A1", status: "draft" })) });
-const topic2 = (course, col) => ({ course, items: themes2.map((w, i) => ({ id: `${course}-u${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "A2", status: "draft" })) });
+const topic2 = (course, col) => ({ course, items: themes2.map((w, i) => ({ id: `${course}-u${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], tr: (course === "en" && w[7]) || w[6] || "", level: "A2", status: "draft" })) });
 const topic3 = (course, col) => ({ course, items: themes3.map((w, i) => ({ id: `${course}-v${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B1", status: "draft" })) });
 const topic4 = (course, col) => ({ course, items: themes4.map((w, i) => ({ id: `${course}-x${i}`, theme: w[0], word: w[col], uz: w[3], example: w[col + 3], level: "B2", status: "draft" })) });
 const LESSONS = [en, extra("en", 0), pack("en", 0, more, "m", "A1"), topic("en", 1), pack("en", 0, a2, "b", "A2"), topic2("en", 1), topic3("en", 1), topic4("en", 1),
   ru, extra("ru", 2), pack("ru", 1, more, "m", "A1"), topic("ru", 2), pack("ru", 1, a2, "b", "A2"), topic2("ru", 2), topic3("ru", 2), topic4("ru", 2)];
 import extra2 from "../content/extra.json";
 import a1ex from "../content/a1_examples.json";
+import a2ex from "../content/a2_examples.json";
 import reading from "../content/reading.json";
 import practice from "../content/practice.json";
 const PRICES = { night: 0, ocean: 30, candy: 60, gold: 120, boost: 40, freeze: 50 };
@@ -41,6 +42,9 @@ const byId = Object.fromEntries(LESSONS.flatMap(l => l.items.map(i => [i.id, i])
 for (const l of LESSONS) for (const i of l.items) {
   const ex = (!i.level || i.level === "A1") && !i.theme && a1ex[byId[i.id.replace(/^ru/, "en")]?.word];
   if (ex) Object.assign(i, { example: ex[l.course === "en" ? 0 : 1], tr: ex[l.course === "en" ? 3 : 2] });
+  // у A2 оба примера означают одно и то же, перевод общий
+  const ex2 = i.level === "A2" && !i.theme && a2ex[byId[i.id.replace(/^ru/, "en")]?.word];
+  if (ex2) Object.assign(i, { example: ex2[l.course === "en" ? 0 : 1], tr: (l.course === "en" && ex2[3]) || ex2[2] });
 }
 const cache = {};
 const items = env => cache[env.ALLOW_DRAFT] ||= Object.fromEntries(LESSONS.flatMap(l => l.items
